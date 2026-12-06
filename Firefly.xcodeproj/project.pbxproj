@@ -80,6 +80,7 @@
 		48FA11C12EEE010100AC3618 /* TransactionLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48FA11C02EEE010100AC3618 /* TransactionLocation.swift */; };
 		48FA11C32EEE010100AC3618 /* LocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48FA11C22EEE010100AC3618 /* LocationProvider.swift */; };
 		48FA11C52EEE010100AC3618 /* TransactionLocationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48FA11C42EEE010100AC3618 /* TransactionLocationCard.swift */; };
+		4A11F17E2F00000200A1B2C3 /* TransactionsFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A11F17E2F00000100A1B2C3 /* TransactionsFilterSheet.swift */; };
 		972A42EB7B61B7458780F691 /* TransactionDisplaySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 530AB50490AAF42DC12D02F8 /* TransactionDisplaySettings.swift */; };
 		AD030021FD4E6D32E5CD75E0 /* AppNetworking.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE5F16D29AA570D70F57C756 /* AppNetworking.swift */; };
 /* End PBXBuildFile section */
@@ -159,6 +160,7 @@
 		48FA11C02EEE010100AC3618 /* TransactionLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionLocation.swift; sourceTree = "<group>"; };
 		48FA11C22EEE010100AC3618 /* LocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationProvider.swift; sourceTree = "<group>"; };
 		48FA11C42EEE010100AC3618 /* TransactionLocationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionLocationCard.swift; sourceTree = "<group>"; };
+		4A11F17E2F00000100A1B2C3 /* TransactionsFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsFilterSheet.swift; sourceTree = "<group>"; };
 		530AB50490AAF42DC12D02F8 /* TransactionDisplaySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionDisplaySettings.swift; sourceTree = "<group>"; };
 		CC190BC17594159349C75B19 /* AccountBalanceChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountBalanceChart.swift; sourceTree = "<group>"; };
 		FE5F16D29AA570D70F57C756 /* AppNetworking.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppNetworking.swift; sourceTree = "<group>"; };
@@ -266,6 +268,7 @@
 			children = (
 				48A66F7E2DFC6845007E6F7A /* TransactionAdd */,
 				48552BA92C1D2D12002ED3CF /* TransactionsView.swift */,
+				4A11F17E2F00000100A1B2C3 /* TransactionsFilterSheet.swift */,
 				48177F6F2DD1673C00358BC8 /* TransactionCreate */,
 				48BB087D2C3E6C2B006D32E3 /* TransactionDetail.swift */,
 				48831AE42C70BFAA005DBBF4 /* TransactionEdit.swift */,
@@ -666,6 +669,7 @@
 				487DA5D42EA4D218006F279E /* SafariHelper.swift in Sources */,
 				48552BA32C1C545E002ED3CF /* AlertViewModel.swift in Sources */,
 				48552BAA2C1D2D12002ED3CF /* TransactionsView.swift in Sources */,
+				4A11F17E2F00000200A1B2C3 /* TransactionsFilterSheet.swift in Sources */,
 				486E1D822C359A520038BB4F /* effetcs.metal in Sources */,
 				4836BEC12C1AFD2E0039D219 /* Settings.swift in Sources */,
 				48DF33FF2AD3E31900F6F215 /* FireflyApp.swift in Sources */,
@@ -864,7 +868,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"Firefly/Preview Content\"";
-				DEVELOPMENT_TEAM = 8CM29V7742;
+				DEVELOPMENT_TEAM = 2Z5SCPS4S6;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -913,7 +917,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"Firefly/Preview Content\"";
-				DEVELOPMENT_TEAM = 8CM29V7742;
+				DEVELOPMENT_TEAM = 2Z5SCPS4S6;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;

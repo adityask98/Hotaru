@@ -1,11 +1,28 @@
 import SwiftUI
 
+/// Settings-app style row label: a white glyph on a coloured rounded tile, so every row's text
+/// starts at the same x-position regardless of the symbol's width.
+private struct SettingsLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let color: Color
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: systemImage)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+    }
+}
+
 struct Settings: View {
     @StateObject private var settings = SettingsViewModel()
     @State private var showTokenSheet = false
-    @State private var showPaginationInfo = false
-    @State private var showLocationInfo = false
-    @State private var showLocationNotesInfo = false
     @AppStorage(UserDefaultKeys.undoTimeoutSeconds) private var undoTimeoutSeconds =
         PendingDeleteManager.defaultTimeoutSeconds
     @AppStorage(UserDefaultKeys.paginationEnabled) private var paginationEnabled = true
@@ -13,200 +30,133 @@ struct Settings: View {
     @AppStorage(UserDefaultKeys.writeLocationToNotes) private var writeLocationToNotes = false
     @AppStorage(UserDefaultKeys.minimizeTabBarOnScroll) private var minimizeTabBarOnScroll = true
     @AppStorage(UserDefaultKeys.hideTabTitles) private var hideTabTitles = true
+
     var body: some View {
         NavigationStack {
             List {
-                Group {
-                    Section {
-                        NavigationLink(destination: CategoriesView()) {
-                            HStack {
-                                Image(systemName: "tray.full.fill")
-                                Text("Categories")
-                                Spacer()
-                            }
-                        }
-                        NavigationLink {
-                            BudgetsView()
-                        } label: {
-                            HStack {
-                                Image(systemName: "chart.line.text.clipboard.fill")
-                                Text("Budgets")
-                                Spacer()
-                            }
-                        }
-
-                        NavigationLink(destination: ThemeView()) {
-                            HStack {
-                                Image(systemName: "paintpalette.fill")
-                                Text("Theme")
-                                Spacer()
-                            }
-                        }
-                        NavigationLink(destination: TransactionDisplaySettings()) {
-                            HStack {
-                                Image(systemName: "slider.horizontal.3")
-                                Text("Transaction Display")
-                                Spacer()
-                            }
-                        }
-                        Button {
-                            showTokenSheet = true
-                        } label: {
-                            HStack {
-                                Image(systemName: "key.horizontal.fill")
-                                Text("Credentials")
-                                Spacer()
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        NavigationLink(destination: SystemAbout()) {
-                            HStack {
-                                Image(systemName: "info.circle.fill")
-                                Text("About")
-                                Spacer()
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        Toggle(isOn: $settings.webviewsInline, label: { Text("Open Webviews inline") })
-                        HStack {
-                            Toggle(isOn: $paginationEnabled, label: { Text("Load more on scroll") })
-                            Button {
-                                showPaginationInfo = true
-                            } label: {
-                                Image(systemName: "info.circle")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Why disable load more on scroll")
-                            .alert("Load more on scroll", isPresented: $showPaginationInfo) {
-                                Button("OK", role: .cancel) {}
-                            } message: {
-                                Text("""
-                                Some self-hosted Firefly III servers report the wrong web address \
-                                (http instead of https) when the app asks for more transactions, \
-                                which can make "load more" fail with an authentication error. \
-                                Turn this off to only load a single page of transactions until \
-                                your server's reverse proxy configuration is fixed.
-                                """)
-                            }
-                        }
-                        HStack {
-                            Toggle(isOn: $attachLocation) {
-                                HStack(spacing: 6) {
-                                    Text("Attach location")
-                                    Image(systemName: "testtube.2")
-                                        .foregroundStyle(.orange)
-                                        .accessibilityLabel("Beta feature")
-                                }
-                            }
-                            Button {
-                                showLocationInfo = true
-                            } label: {
-                                Image(systemName: "info.circle")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("About attaching location to transactions")
-                            .alert("Attach location (beta)", isPresented: $showLocationInfo) {
-                                Button("OK", role: .cancel) {}
-                            } message: {
-                                Text("""
-                                Records where you are when you create a transaction, so it can be \
-                                shown on a map later. The location is saved in Firefly III itself, \
-                                so the web interface shows it on the transaction's map too.
-                                """)
-                            }
-                        }
-                        HStack {
-                            Toggle(isOn: $writeLocationToNotes) {
-                                Text("Also save location in notes")
-                            }
-                            .disabled(!attachLocation)
-                            Button {
-                                showLocationNotesInfo = true
-                            } label: {
-                                Image(systemName: "info.circle")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("About saving location in notes")
-                            .alert("Save location in notes", isPresented: $showLocationNotesInfo) {
-                                Button("OK", role: .cancel) {}
-                            } message: {
-                                Text("""
-                                Also writes the location as an extra line at the end of the \
-                                transaction's notes. Hotaru hides that line, but the web \
-                                interface and other apps show it as plain text.
-
-                                Turn this on if your server runs Firefly III older than 6.7.0: \
-                                those versions save a location when a transaction is created but \
-                                drop it when it's edited, and the notes line keeps it safe. It \
-                                also keeps the place name and accuracy, which Firefly III doesn't \
-                                store.
-
-                                Transactions that already have the line always show their \
-                                location, whether this is on or off.
-                                """)
-                            }
-                        }
-                        NavigationLink(destination: LocationMigrationView()) {
-                            Text("Move locations out of notes")
-                        }
-                        Picker(selection: $undoTimeoutSeconds) {
-                            Text("3 seconds").tag(3)
-                            Text("5 seconds").tag(5)
-                            Text("10 seconds").tag(10)
-                            Text("15 seconds").tag(15)
-                        } label: {
-                            HStack {
-                                Image(systemName: "arrow.uturn.backward.circle.fill")
-                                Text("Undo timeout")
-                            }
-                        }
+                Section {
+                    NavigationLink(destination: CategoriesView()) {
+                        SettingsLabel(title: "Categories", systemImage: "tray.full.fill", color: .orange)
                     }
-
-                    Section("Tab Bar") {
-                        Toggle("Minimize tab bar on scroll", isOn: $minimizeTabBarOnScroll)
-                        Toggle("Hide tab titles", isOn: $hideTabTitles)
-                    }
-
-                    Section {
-                        Button {
-                            Task { await settings.exportAllTransactions() }
-                        } label: {
-                            HStack {
-                                Image(systemName: "square.and.arrow.up.fill")
-                                Text("Export all transactions")
-                                Spacer()
-                                if settings.isExportingTransactions {
-                                    ProgressView()
-                                }
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(settings.isExportingTransactions)
-                    } footer: {
-                        Text("""
-                        Downloads every transaction as a CSV file, the same file as \
-                        "Export all transactions" in the Firefly III web interface.
-                        """)
+                    NavigationLink {
+                        BudgetsView()
+                    } label: {
+                        SettingsLabel(title: "Budgets", systemImage: "chart.line.text.clipboard.fill", color: .green)
                     }
                 }
 
-                //                    VStack {
-                //                        Text("All the umbrellas")
-                //                            .multilineTextAlignment(.center)
-                //                            .font(Font.system(.title))
-                //                            .fontWeight(.ultraLight)
-                //                            .foregroundColor(.white)
-                //                    }
-                //                    .frame(width: 350, height: 350)
-                //                    .background(
-                //                        RoundedRectangle(
-                //                            cornerRadius: /*@START_MENU_TOKEN@*/ 25.0 /*@END_MENU_TOKEN@*/
-                //                        )
-                //                        .fill(.grainGradient(time: elapsedTime)))
+                Section("Appearance") {
+                    NavigationLink(destination: ThemeView()) {
+                        SettingsLabel(title: "Theme", systemImage: "paintpalette.fill", color: .pink)
+                    }
+                    NavigationLink(destination: TransactionDisplaySettings()) {
+                        SettingsLabel(title: "Transaction Display", systemImage: "slider.horizontal.3", color: .indigo)
+                    }
+                    Toggle(isOn: $minimizeTabBarOnScroll) {
+                        SettingsLabel(title: "Minimize tab bar on scroll", systemImage: "dock.rectangle", color: .teal)
+                    }
+                    Toggle(isOn: $hideTabTitles) {
+                        SettingsLabel(title: "Hide tab titles", systemImage: "textformat", color: .teal)
+                    }
+                }
+
+                Section {
+                    Toggle(isOn: $settings.webviewsInline) {
+                        SettingsLabel(title: "Open Webviews inline", systemImage: "safari.fill", color: .blue)
+                    }
+                    Toggle(isOn: $paginationEnabled) {
+                        SettingsLabel(title: "Load more on scroll", systemImage: "arrow.down.circle.fill", color: .blue)
+                    }
+                    Picker(selection: $undoTimeoutSeconds) {
+                        Text("3 seconds").tag(3)
+                        Text("5 seconds").tag(5)
+                        Text("10 seconds").tag(10)
+                        Text("15 seconds").tag(15)
+                    } label: {
+                        SettingsLabel(title: "Undo timeout", systemImage: "arrow.uturn.backward", color: .gray)
+                    }
+                } header: {
+                    Text("General")
+                } footer: {
+                    Text("""
+                    Some self-hosted Firefly III servers report the wrong web address (http instead \
+                    of https) when the app asks for more transactions, which can make "load more" \
+                    fail with an authentication error. Turn off "Load more on scroll" to only load a \
+                    single page until your server's reverse proxy configuration is fixed.
+                    """)
+                }
+
+                Section {
+                    Toggle(isOn: $attachLocation) {
+                        SettingsLabel(title: "Attach location", systemImage: "location.fill", color: .blue)
+                    }
+                } header: {
+                    Text("Location (beta)")
+                } footer: {
+                    Text("""
+                    Records where you are when you create a transaction, so it can be shown on a \
+                    map later. The location is saved in Firefly III itself, so the web interface \
+                    shows it on the transaction's map too.
+                    """)
+                }
+
+                Section {
+                    Toggle(isOn: $writeLocationToNotes) {
+                        SettingsLabel(title: "Also save location in notes", systemImage: "note.text", color: .orange)
+                    }
+                    .disabled(!attachLocation)
+                    NavigationLink(destination: LocationMigrationView()) {
+                        SettingsLabel(
+                            title: "Move locations out of notes",
+                            systemImage: "tray.and.arrow.up.fill",
+                            color: .gray
+                        )
+                    }
+                } footer: {
+                    Text("""
+                    Writes the location as an extra line at the end of the transaction's notes. \
+                    Hotaru hides that line, but the web interface and other apps show it as plain \
+                    text. Turn this on if your server runs Firefly III older than 6.7.0: those \
+                    versions drop a location when a transaction is edited, and the notes line \
+                    keeps it safe. Transactions that already have the line always show their \
+                    location.
+                    """)
+                }
+
+                Section {
+                    Button {
+                        showTokenSheet = true
+                    } label: {
+                        SettingsLabel(title: "Credentials", systemImage: "key.horizontal.fill", color: .yellow)
+                            .foregroundStyle(.primary)
+                    }
+                    Button {
+                        Task { await settings.exportAllTransactions() }
+                    } label: {
+                        HStack {
+                            SettingsLabel(
+                                title: "Export all transactions",
+                                systemImage: "square.and.arrow.up.fill",
+                                color: .green
+                            )
+                            Spacer()
+                            if settings.isExportingTransactions {
+                                ProgressView()
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                        .contentShape(Rectangle())
+                    }
+                    .disabled(settings.isExportingTransactions)
+                    NavigationLink(destination: SystemAbout()) {
+                        SettingsLabel(title: "About", systemImage: "info.circle.fill", color: .gray)
+                    }
+                } footer: {
+                    Text("""
+                    "Export all transactions" downloads every transaction as a CSV file, the same \
+                    file as in the Firefly III web interface.
+                    """)
+                }
             }
             .navigationTitle("Settings")
             .transactionNavigationDestination()

@@ -48,9 +48,7 @@ final class TransactionsViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var hasMorePages = true
     @Published var errorMessage: String?
-    @Published var startDate: Date = Calendar.current.date(
-        byAdding: .month, value: -1, to: Date.now
-    )!
+    @Published var startDate: Date = TransactionsViewModel.defaultStartDate
     @Published var endDate = Date.now
     @Published var type: TransactionTypes = .all
 
@@ -83,11 +81,29 @@ final class TransactionsViewModel: ObservableObject {
         await paginationManager.fetchTransactions(loadMore: loadMore)
     }
 
-    func resetDates() {
-        startDate = Calendar.current.date(
-            byAdding: .month, value: -1, to: Date.now
-        )!
+    /// Default window: the last month up to today.
+    nonisolated static var defaultStartDate: Date {
+        Calendar.current.date(byAdding: .month, value: -1, to: Date.now)!
+    }
+
+    /// True when the date range differs from the default last-month window.
+    var isDateRangeCustom: Bool {
+        let calendar = Calendar.current
+        return !calendar.isDate(startDate, inSameDayAs: Self.defaultStartDate)
+            || !calendar.isDate(endDate, inSameDayAs: Date.now)
+    }
+
+    var hasActiveFilters: Bool {
+        type != .all || isDateRangeCustom
+    }
+
+    func resetDateRange() {
+        startDate = Self.defaultStartDate
         endDate = Date.now
+    }
+
+    func resetDates() {
+        resetDateRange()
         type = .all
     }
 }
