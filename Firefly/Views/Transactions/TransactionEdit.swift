@@ -187,6 +187,10 @@ struct TransactionEdit: View {
                                     set: { newValue in
                                         postTransactionData.transactions?[index].categoryName =
                                             newValue
+                                        // Firefly gives `category_id` priority over
+                                        // `category_name`, so drop the stale ID loaded from the
+                                        // original transaction or the change is ignored.
+                                        postTransactionData.transactions?[index].categoryID = nil
                                     }
                                 )
                             ) {
