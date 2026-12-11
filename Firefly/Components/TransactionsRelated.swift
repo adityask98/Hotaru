@@ -60,13 +60,13 @@ private struct TransactionDestination: ViewModifier {
     }
 }
 
-/// Enables `TransactionsRow`'s swipe actions in non-`List` stacks (iOS 27+), when the
+/// Enables `TransactionsRow`'s swipe actions in non-`List` stacks, when the
 /// "Swipe actions" setting is on.
 private struct TransactionSwipeActionsContainer: ViewModifier {
     @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var swipeActionsEnabled = false
 
     func body(content: Content) -> some View {
-        if #available(iOS 27, *), swipeActionsEnabled {
+        if swipeActionsEnabled {
             content.swipeActionsContainer()
         } else {
             content
@@ -85,7 +85,7 @@ struct TransactionsList: View {
     var hasMorePages: Bool
     let onLoadMore: () -> Void
     @State private var opacity = 0.1
-    @EnvironmentObject private var pendingDeleteManager: PendingDeleteManager
+    @Environment(PendingDeleteManager.self) private var pendingDeleteManager
 
     private var visibleTransactions: [TransactionsDatum] {
         (transactions?.data ?? []).filter { datum in
@@ -137,7 +137,7 @@ struct TransactionsRow: View {
     var showContextEditAction = true
     var showContextDeleteAction = true
     var showContextWebviewAction = true
-    @EnvironmentObject private var pendingDeleteManager: PendingDeleteManager
+    @Environment(PendingDeleteManager.self) private var pendingDeleteManager
 
     init(
         transaction: TransactionsDatum,
@@ -235,15 +235,14 @@ struct TransactionsRow: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 8) // Add padding inside the HStack
             }
-            .background(.ultraThinMaterial) // Add a background color if needed
-            .cornerRadius(12) // Round the corners
+            .background(.ultraThinMaterial, in: .rect(cornerRadius: 12))
             // Anchored inside the row's padding so the zoom starts from the card's
             // visible bounds rather than the full-width tappable area.
             .zoomSource(id: zoomSourceID, in: zoomNamespace, cornerRadius: 12)
             .padding(.horizontal) // Add horizontal padding to the entire row
             .padding(.vertical, 2)
         }
-        .buttonStyle(PlainButtonStyle())
+        .buttonStyle(.plain)
         .transition(.opacity.animation(.easeInOut(duration: 0.3)))
         .opacity(opacity)
         .onAppear {
@@ -253,8 +252,8 @@ struct TransactionsRow: View {
                 }
             }
         }
-        // Only take effect inside a `transactionSwipeActionsContainer()` (iOS 27+); on
-        // older systems rows outside a `List` ignore them and the context menu remains.
+        // Only take effect inside a `transactionSwipeActionsContainer()`; the context
+        // menu stays available either way.
         .swipeActions(edge: .leading) {
             if swipeActionsEnabled, showContextEditAction {
                 Button("Edit", systemImage: "pencil") {

@@ -7,10 +7,11 @@ enum CategoriesModelError: Error {
 }
 
 @MainActor
-class CategoriesViewModel: ObservableObject {
-    @Published var categories: Categories?
-    @Published var isLoading = false
-    @Published var errorMessage: String?
+@Observable
+final class CategoriesViewModel {
+    var categories: Categories?
+    var isLoading = false
+    var errorMessage: String?
 
     func fetchCategories() async {
         isLoading = true

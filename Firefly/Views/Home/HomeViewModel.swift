@@ -4,20 +4,21 @@ import Foundation
 /// `LoadState`, so one failing endpoint (say, budgets on an instance that doesn't
 /// use them) leaves the rest of the page intact.
 @MainActor
-final class HomeViewModel: ObservableObject {
-    @Published private(set) var summary: LoadState<[CurrencySummary]> = .idle
-    @Published private(set) var accounts: LoadState<[AccountsDatum]> = .idle
-    @Published private(set) var budgets: LoadState<[BudgetProgress]> = .idle
-    @Published private(set) var recentTransactions: LoadState<[TransactionsDatum]> = .idle
+@Observable
+final class HomeViewModel {
+    private(set) var summary: LoadState<[CurrencySummary]> = .idle
+    private(set) var accounts: LoadState<[AccountsDatum]> = .idle
+    private(set) var budgets: LoadState<[BudgetProgress]> = .idle
+    private(set) var recentTransactions: LoadState<[TransactionsDatum]> = .idle
 
     /// Currency code of the administration's primary currency, once known. The
     /// summary card leads with this currency and lists the rest beneath it.
-    @Published private(set) var primaryCurrencyCode: String?
+    private(set) var primaryCurrencyCode: String?
 
     /// The range the currently-held data belongs to; results are reused when the
     /// page reappears with the same period selected.
-    private var loadedRangeKey: String?
-    private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var loadedRangeKey: String?
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
 
     /// Loads every section for `range`. Repeated calls for a range that's already
     /// loaded are ignored unless `force` is set (pull-to-refresh, or a transaction

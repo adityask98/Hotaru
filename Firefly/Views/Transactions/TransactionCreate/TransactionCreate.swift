@@ -31,7 +31,7 @@ struct TransactionCreate: View {
     // Location (beta) — see docs/LOCATION_IN_NOTES.md
     @AppStorage(UserDefaultKeys.attachLocationToTransactions) private var locationFeatureEnabled = true
     @AppStorage(UserDefaultKeys.writeLocationToNotes) private var writeLocationToNotes = false
-    @StateObject private var locationProvider = LocationProvider()
+    @State private var locationProvider = LocationProvider()
     @State private var attachLocation = true
     @State private var capturedLocation: TransactionLocation?
     @State private var locationStatus: LocationCaptureStatus = .idle
@@ -42,6 +42,9 @@ struct TransactionCreate: View {
     @State private var showingNewCategoryToast = false
     @State private var newCategoryName = ""
     @State private var submitIsLoading = false
+    /// Bumped after each submit attempt to play a success or error haptic.
+    @State private var submitFeedbackCount = 0
+    @State private var submitSucceeded = false
 
     /// Initializer with optional initial transaction data
     init(initialTransaction: TransactionsDatum? = nil) {
@@ -214,7 +217,7 @@ struct TransactionCreate: View {
                 toastParams
             }
             .alert("Enter the name for a new category", isPresented: $showingNewCategoryToast) {
-                TextField("New category", text: $newCategoryName).foregroundStyle(Color.black)
+                TextField("New category", text: $newCategoryName)
                 Button("Add") {
                     Task {
                         do {
@@ -233,9 +236,14 @@ struct TransactionCreate: View {
         }
         .onAppear {
             loadAutocomplete()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            Task {
+                // Wait for the sheet's presentation to settle before raising the keyboard.
+                try? await Task.sleep(for: .seconds(0.3))
                 amountFieldFocused = true
             }
+        }
+        .sensoryFeedback(trigger: submitFeedbackCount) {
+            submitSucceeded ? .success : .error
         }
         .task {
             // Start early so a fix is usually ready by the time the form is filled in. Capture never
@@ -340,26 +348,25 @@ struct TransactionCreate: View {
                 budgetID: selectedBudgetID,
                 location: location
             )
-            let impact = UINotificationFeedbackGenerator()
-
             toastParams = AlertToast(
                 displayMode: .alert, type: .complete(Color.green), title: "Saved Successfully"
             )
-            impact.notificationOccurred(.success)
+            submitSucceeded = true
+            submitFeedbackCount += 1
             showToast = true
             NotificationCenter.default.post(name: AppNotifications.transactionCreated, object: nil)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                dismiss()
-            }
+            submitIsLoading = false
+            try? await Task.sleep(for: .seconds(2))
+            dismiss()
         } catch {
-            let impact = UINotificationFeedbackGenerator()
             toastParams = AlertToast(
                 displayMode: .alert, type: .error(Color.red), title: "Something went wrong"
             )
-            impact.notificationOccurred(.error)
+            submitSucceeded = false
+            submitFeedbackCount += 1
             showToast = true
+            submitIsLoading = false
         }
-        submitIsLoading = false
     }
 
     func loadAutocomplete() {
@@ -367,12 +374,10 @@ struct TransactionCreate: View {
             do {
                 // Categories
                 let result = try await fetchCategoriesAutocomplete()
-                DispatchQueue.main.async {
-                    // Extract names from AutoCategoryElement and filter out nil values
-                    self.categories = result.compactMap { $0.name }
-                    if !self.categories.contains("Uncategorized") {
-                        self.categories.insert("Uncategorized", at: 0)
-                    }
+                // Extract names from AutoCategoryElement and filter out nil values
+                categories = result.compactMap { $0.name }
+                if !categories.contains("Uncategorized") {
+                    categories.insert("Uncategorized", at: 0)
                 }
                 // Accounts
                 accounts = try await fetchAccountsAutocomplete()
@@ -426,7 +431,7 @@ struct DescriptionInput: View {
     var bindingText: Binding<String>
     @FocusState private var focused: Bool
     @State private var showSuggestions = false
-    @StateObject private var viewModel = DescriptionInputViewModel()
+    @State private var viewModel = DescriptionInputViewModel()
     //  var transactionsAutocomplete: [AutoTransactionElement]
 
     private var filteredAutocomplete: [AutoTransactionElement] {

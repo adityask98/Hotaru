@@ -39,25 +39,24 @@ public struct FloatingButton: View {
     }
 
     public var body: some View {
-        Button(action: {
+        Button {
             feedbackTrigger += 1
             action()
-        }) {
+        } label: {
             Image(systemName: imageSystemName)
                 // Morphs between symbols (e.g. the Accounts eye toggle) when the
                 // caller changes `imageSystemName` inside `withAnimation`
                     .contentTransition(.symbolEffect(.replace))
                     .font(.system(size: fontSize * typeScale))
                     .fontWeight(fontWeight)
-                    .foregroundColor(foregroundColor)
+                    .foregroundStyle(foregroundColor)
                     .frame(width: fontSize * typeScale, height: fontSize * typeScale)
                     .padding(padding)
-                    .background(backgroundColor)
-                    .clipShape(Circle())
+                    .background(backgroundColor, in: .circle)
                     .shadow(radius: shadowRadius)
         }
         .glassEffect(.regular.interactive())
-        .buttonStyle(PlainButtonStyle())
+        .buttonStyle(.plain)
         .padding()
         .accessibilityLabel(accessibilityLabel)
         .hoverEffect(.highlight)
@@ -67,7 +66,7 @@ public struct FloatingButton: View {
 
 #Preview {
     ZStack {
-        Color.gray.opacity(0.2).edgesIgnoringSafeArea(.all)
+        Color.gray.opacity(0.2).ignoresSafeArea()
 
         VStack {
             Spacer()

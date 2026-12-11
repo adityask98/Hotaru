@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import MapKit
 
 /// The outcome of trying to capture a location for a transaction.
 ///
@@ -28,20 +29,21 @@ enum LocationCaptureStatus {
 ///
 /// Not marked `@MainActor` at the type level so the `CLLocationManagerDelegate` callbacks can satisfy
 /// the protocol without isolation mismatches. The manager is created on the main thread, so its
-/// delegate callbacks arrive there too, which is what keeps the `@Published` updates and the
+/// delegate callbacks arrive there too, which is what keeps the observed-property updates and the
 /// continuation bookkeeping below free of races.
-final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDelegate {
+@Observable
+final class LocationProvider: NSObject, CLLocationManagerDelegate {
     /// Fixes vaguer than this are discarded. A cold GPS or indoor wifi-only fix can be accurate to
     /// well over a kilometre, and pinning the wrong city block is worse than recording nothing.
     private static let maximumAcceptableAccuracy: CLLocationDistance = 200
 
     private static let fixTimeout: TimeInterval = 8
 
-    @Published private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
 
-    private let manager = CLLocationManager()
-    private var locationContinuation: CheckedContinuation<CLLocation?, Never>?
-    private var authorizationContinuation: CheckedContinuation<CLAuthorizationStatus, Never>?
+    @ObservationIgnored private let manager = CLLocationManager()
+    @ObservationIgnored private var locationContinuation: CheckedContinuation<CLLocation?, Never>?
+    @ObservationIgnored private var authorizationContinuation: CheckedContinuation<CLAuthorizationStatus, Never>?
 
     override init() {
         super.init()
@@ -112,7 +114,7 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
             manager.requestLocation()
 
             Task { [weak self] in
-                try? await Task.sleep(nanoseconds: UInt64(Self.fixTimeout * 1_000_000_000))
+                try? await Task.sleep(for: .seconds(Self.fixTimeout))
                 self?.finishLocation(with: nil)
             }
         }
@@ -181,13 +183,14 @@ enum PlaceNameLookup {
             return cached
         }
 
-        guard let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first else {
+        guard let request = MKReverseGeocodingRequest(location: location),
+              let mapItem = try? await request.mapItems.first else {
             return nil
         }
 
-        // `name` is usually the POI or street address; pairing it with the locality gives something
+        // `name` is usually the POI or street address; pairing it with the city gives something
         // recognisable without turning into a full postal address.
-        let parts = [placemark.name ?? placemark.thoroughfare, placemark.locality]
+        let parts = [mapItem.name, mapItem.addressRepresentations?.cityName]
             .compactMap(\.self)
             .reduce(into: [String]()) { result, part in
                 if !result.contains(part) {

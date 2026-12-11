@@ -56,19 +56,19 @@ class SceneDelegate: NSObject, UIWindowSceneDelegate {
 @main
 struct FireflyApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var alertViewModel = AlertViewModel()
-    @StateObject private var menuViewModel = MenuViewModel()
-    @StateObject private var pendingDeleteManager = PendingDeleteManager()
-    @Environment(\.scenePhase) var scenePhase
+    @State private var alertViewModel = AlertViewModel()
+    @State private var menuViewModel = MenuViewModel()
+    @State private var pendingDeleteManager = PendingDeleteManager()
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(UserDefaultKeys.selectedTheme) private var selectedTheme: ThemeMode = .system
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .preferredColorScheme(colorScheme)
-                .environmentObject(alertViewModel)
-                .environmentObject(menuViewModel)
-                .environmentObject(pendingDeleteManager)
+                .environment(alertViewModel)
+                .environment(menuViewModel)
+                .environment(pendingDeleteManager)
                 .toast(isPresenting: $alertViewModel.show, alert: { alertViewModel.alertToast })
                 .onAppear {
                     appDelegate.menuViewModel = menuViewModel

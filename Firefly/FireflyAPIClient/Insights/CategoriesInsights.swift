@@ -22,8 +22,9 @@ typealias CategoriesInsight = [CategoriesInsightElement]
 /// date range instead of one each. Successful results stay cached until
 /// `invalidate()` is called (pull-to-refresh); failures are not cached.
 @MainActor
-final class CategoriesInsightStore: ObservableObject {
-    private var inFlight: [String: Task<CategoriesInsight, Error>] = [:]
+@Observable
+final class CategoriesInsightStore {
+    @ObservationIgnored private var inFlight: [String: Task<CategoriesInsight, Error>] = [:]
 
     func insights(startDate: String, endDate: String) async throws -> CategoriesInsight {
         let key = "\(startDate)|\(endDate)"

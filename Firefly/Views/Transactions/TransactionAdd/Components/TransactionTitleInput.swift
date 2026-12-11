@@ -8,7 +8,6 @@ struct TransactionTitleInput: View {
     var buttonAction: () -> Void = {}
 
     @FocusState private var focused: Bool
-    @StateObject private var viewModel = DescriptionInputViewModel()
 
     var body: some View {
         VStack(spacing: 12) {
@@ -23,7 +22,7 @@ struct TransactionTitleInput: View {
 
                 Text("Title")
                     .font(.body)
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
                     .frame(minWidth: 70, alignment: .leading)
 
                 Spacer()

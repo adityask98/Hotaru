@@ -43,18 +43,19 @@ struct AppBuildInfo {
 }
 
 @MainActor
-class SystemAboutViewModel: ObservableObject {
-    @Published var systemInfo: SystemInfoDataClass?
-    @Published var isLoading = true
-    @Published var errorMessage: String?
+@Observable
+final class SystemAboutViewModel {
+    var systemInfo: SystemInfoDataClass?
+    var isLoading = true
+    var errorMessage: String?
 
-    let appInfo = AppBuildInfo.current
+    @ObservationIgnored let appInfo = AppBuildInfo.current
     /// The resolved server URL saved by `TokenSettings`, shown as-is (already normalized
     /// there). Reading it directly instead of re-deriving it keeps this in sync with
     /// whatever the user actually saved, including their chosen http/https scheme.
-    let connectedURL = UserDefaults.standard.string(forKey: UserDefaultKeys.baseURLKey)
+    @ObservationIgnored let connectedURL = UserDefaults.standard.string(forKey: UserDefaultKeys.baseURLKey)
 
-    private var fetchTask: Task<Void, Never>?
+    @ObservationIgnored private var fetchTask: Task<Void, Never>?
 
     func fetchSystemInfo() {
         errorMessage = nil

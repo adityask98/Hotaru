@@ -3,9 +3,9 @@ import SwiftUI
 /// The dashboard (the app's first tab). One period selection drives every section:
 /// the summary card, budget bars and the category chart all read the same range.
 struct HomeView: View {
-    @StateObject private var viewModel = HomeViewModel()
-    @StateObject private var insightStore = CategoriesInsightStore()
-    @EnvironmentObject var menuViewModel: MenuViewModel
+    @State private var viewModel = HomeViewModel()
+    @State private var insightStore = CategoriesInsightStore()
+    @Environment(MenuViewModel.self) private var menuViewModel
 
     @AppStorage("homeDashboardPeriod") private var selectedPeriod: TimePeriod = .currentMonth
     @State private var customStartDate = Calendar.current.date(

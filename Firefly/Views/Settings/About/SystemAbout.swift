@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SystemAbout: View {
-    @StateObject private var viewModel = SystemAboutViewModel()
+    @State private var viewModel = SystemAboutViewModel()
     @State private var urlCopyBounce = 0
     @State private var debugCopyTrigger = 0
     @State private var debugCopied = false

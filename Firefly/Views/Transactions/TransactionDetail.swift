@@ -9,19 +9,17 @@ import SwiftUI
 // Example: AppNotifications.transactionDeleted
 
 struct TransactionDetail: View {
-    @State var transactionID: String
-    @StateObject private var viewModel: TransactionDetailViewModel
+    let transactionID: String
+    @State private var viewModel: TransactionDetailViewModel
 
     init(transactionID: String) {
-        _transactionID = .init(initialValue: transactionID)
-        _viewModel = StateObject(
-            wrappedValue: TransactionDetailViewModel(transactionId: transactionID)
-        )
+        self.transactionID = transactionID
+        _viewModel = State(initialValue: TransactionDetailViewModel(transactionId: transactionID))
     }
 
     /// Toasts and controllers
-    @Environment(\.dismiss) var dismiss
-    @EnvironmentObject private var pendingDeleteManager: PendingDeleteManager
+    @Environment(\.dismiss) private var dismiss
+    @Environment(PendingDeleteManager.self) private var pendingDeleteManager
 
     @State private var editSheetShown = false
     @State private var cloneSheetShown = false
@@ -30,20 +28,26 @@ struct TransactionDetail: View {
         displayMode: .hud, type: .error(Color.red)
     )
     @State private var showToast = false
-    @State private var deleteToast = false
+
+    /// The loaded transaction, if any — gates the actions that need one.
+    private var loadedTransaction: TransactionsDatum? {
+        viewModel.transaction?.data
+    }
 
     var body: some View {
         ScrollView {
             VStack {
                 if viewModel.isLoading {
                     LoadingSpinner()
-                } else if viewModel.errorMessage != nil {
-                    Text("Something went wrong")
-                } else if let transaction = viewModel.transaction {
+                } else if let transaction = loadedTransaction {
                     TransactionBodyView(
                         transaction: transaction,
                         onDelete: { viewModel.showDeleteAlert = true }
                     )
+                } else if let message = viewModel.errorMessage {
+                    ErrorStateView(message: message) {
+                        Task { await viewModel.fetchTransaction() }
+                    }
                 }
             }
         }
@@ -53,23 +57,24 @@ struct TransactionDetail: View {
         }
         .refreshable {
             await viewModel.refreshTransaction()
-        }.toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Edit", systemImage: "pencil.circle.fill") {
                         editSheetShown = true
-                    }.disabled(viewModel.isLoading)
+                    }.disabled(loadedTransaction == nil)
 
                     Menu {
                         Button("Clone and Save", systemImage: "document.on.document.fill") {
                             Task {
                                 await cloneAndSave()
                             }
-                        }.disabled(viewModel.isLoading)
+                        }.disabled(loadedTransaction == nil || cloneLoading)
 
                         Button("Clone and Edit", systemImage: "long.text.page.and.pencil.fill") {
                             cloneSheetShown = true
-                        }.disabled(viewModel.isLoading)
+                        }.disabled(loadedTransaction == nil)
                     } label: {
                         Label("Clone", systemImage: "document.on.document.fill")
                     }
@@ -100,33 +105,22 @@ struct TransactionDetail: View {
         .sheet(
             isPresented: $editSheetShown,
             onDismiss: {
-                Task {
-                    await viewModel.refreshTransaction(transactionID: transactionID)
-                }
+                Task { await viewModel.refreshTransaction() }
             },
             content: {
-                TransactionEdit(transactionData: (viewModel.transaction?.data)!)
-            }
-        )
-        .sheet(
-            isPresented: $cloneSheetShown,
-            onDismiss: {
-                Task {
-                    await viewModel.refreshTransaction(transactionID: transactionID)
-                }
-            },
-            content: {
-                if let transaction = viewModel.transaction?.data {
-                    TransactionCreate(initialTransaction: transaction)
-                        .background(.ultraThinMaterial)
+                if let transaction = loadedTransaction {
+                    TransactionEdit(transactionData: transaction)
                 }
             }
         )
+        .sheet(isPresented: $cloneSheetShown) {
+            if let transaction = loadedTransaction {
+                TransactionCreate(initialTransaction: transaction)
+                    .background(.ultraThinMaterial)
+            }
+        }
         .toast(isPresenting: $showToast, tapToDismiss: false) {
             toastParams
-        }
-        .toast(isPresenting: $viewModel.showToast) {
-            viewModel.toastParams
         }
         .padding(.horizontal, 15)
         .navigationTitle("Transaction Details")
@@ -188,21 +182,22 @@ struct TransactionDetail: View {
 }
 
 struct TransactionBodyView: View {
-    @State var transaction: TransactionDetailDatum
+    /// A plain `let` so a refresh in the parent re-renders this view with the new data.
+    let transaction: TransactionsDatum
     let onDelete: () -> Void
 
     @State private var opacity = 0.1
 
     var body: some View {
         Group {
-            TransactionDetailHeader(data: transaction.data!)
+            TransactionDetailHeader(data: transaction)
             TransactionDetailSectionHeader(title: "Details")
 
-            TransactionInfoCard(transaction: transaction.data!)
+            TransactionInfoCard(transaction: transaction)
 
             // Split transactions if any
-            if transaction.data!.isSplitTransaction {
-                if let transactions = transaction.data?.attributes?.transactions {
+            if transaction.isSplitTransaction {
+                if let transactions = transaction.attributes?.transactions {
                     ForEach(
                         Array(transactions.enumerated()), id: \.element.transactionJournalID
                     ) { index, splitTransaction in
@@ -215,7 +210,7 @@ struct TransactionBodyView: View {
                     }
                 }
             }
-            if let tags = transaction.data?.attributes?.transactions?.first?.tags, !tags.isEmpty {
+            if let tags = transaction.attributes?.transactions?.first?.tags, !tags.isEmpty {
                 TransactionDetailSectionHeader(title: "Tags")
                     .padding(.bottom, -10)
 
@@ -225,7 +220,7 @@ struct TransactionBodyView: View {
             // Strip the location marker: it's Hotaru's own bookkeeping, not something the user wrote.
             // A transaction whose notes are *only* a marker has no notes to show at all.
             if let notes = TransactionLocation.strip(
-                from: transaction.data?.attributes?.transactions?.first?.notes
+                from: transaction.attributes?.transactions?.first?.notes
             ) {
                 TransactionDetailSectionHeader(title: "Notes")
 
@@ -233,7 +228,7 @@ struct TransactionBodyView: View {
             }
 
             if let location = TransactionLocation.resolve(
-                for: transaction.data?.attributes?.transactions?.first
+                for: transaction.attributes?.transactions?.first
             ) {
                 TransactionDetailSectionHeader(title: "Location")
 
@@ -251,7 +246,7 @@ struct TransactionBodyView: View {
             }
 
             TransactionDetailMoreInfo(
-                transactionID: transaction.data?.id, transaction: transaction.data
+                transactionID: transaction.id, transaction: transaction
             )
         }
         .opacity(opacity)
@@ -272,7 +267,7 @@ struct TagView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(Color.blue.opacity(0.2))
-            .foregroundColor(.blue)
+            .foregroundStyle(.blue)
             .clipShape(Capsule())
     }
 }

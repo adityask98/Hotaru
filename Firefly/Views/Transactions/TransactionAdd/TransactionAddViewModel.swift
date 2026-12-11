@@ -1,8 +1,9 @@
 import Foundation
 
 @MainActor
-class TransactionAddViewModel: ObservableObject {
-    @Published var transactionStore: TransactionStore
+@Observable
+final class TransactionAddViewModel {
+    var transactionStore: TransactionStore
 
     /// Direct access to the single transaction
     var transaction: TransactionSplitStore {
