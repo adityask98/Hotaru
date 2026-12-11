@@ -10,7 +10,8 @@ struct RootView: View {
     @State private var credentialsMissing = false
     @AppStorage("tabViewLast") private var tabViewLast = 1
     @AppStorage(UserDefaultKeys.minimizeTabBarOnScroll) private var minimizeTabBarOnScroll = true
-    @AppStorage(UserDefaultKeys.hideTabTitles) private var hideTabTitles = true
+    /// Off by default: the HIG favours labelled tabs. Icon-only stays available in Settings.
+    @AppStorage(UserDefaultKeys.hideTabTitles) private var hideTabTitles = false
 
     var body: some View {
         @Bindable var menuViewModel = menuViewModel
@@ -24,17 +25,17 @@ struct RootView: View {
             Tab(value: 2) {
                 TransactionsView()
             } label: {
-                tabLabel("Transactions", systemImage: "list.bullet.circle.fill")
+                tabLabel("Transactions", systemImage: "list.bullet")
             }
             Tab(value: 3) {
                 AccountsView()
             } label: {
-                tabLabel("Accounts", systemImage: "creditcard.fill")
+                tabLabel("Accounts", systemImage: "creditcard")
             }
             Tab(value: 4) {
                 Settings()
             } label: {
-                tabLabel("Settings", systemImage: "gearshape.fill")
+                tabLabel("Settings", systemImage: "gearshape")
             }
             Tab(value: 5, role: .search) {
                 SearchPage()
@@ -55,7 +56,7 @@ struct RootView: View {
             TokenSettings(requiresCredentials: credentialsMissing)
         }
         .sheet(isPresented: $menuViewModel.transactionSheetShown) {
-            TransactionCreate().background(.ultraThinMaterial)
+            TransactionCreate()
         }
         .sheet(isPresented: $menuViewModel.transactionAddSheetShown) {
             TransactionAdd()

@@ -6,7 +6,7 @@ struct PrimaryButton: View {
     var textSize: CGFloat = 16
     var textWeight: Font.Weight = .semibold
     var textDesign: Font.Design = .rounded
-    var color: Color = .blue
+    var color: Color = .accentColor
     var textColor: Color = .white
     var padding: CGFloat = 16
     var height: CGFloat = 48

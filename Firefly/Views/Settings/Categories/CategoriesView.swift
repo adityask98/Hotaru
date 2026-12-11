@@ -30,6 +30,7 @@ struct CategoriesView: View {
                 }
             }
         }
+        .groupedPageBackground()
         .task {
             guard !didLoadOnce else { return }
             didLoadOnce = true
@@ -46,11 +47,10 @@ struct CategoriesBodyView: View {
     @State private var opacity = 0.1
 
     var body: some View {
+        // Adaptive, so wider screens (iPad, iPhone Duo open) get more columns.
         LazyVGrid(
-            columns: [
-                GridItem(.flexible()),
-                GridItem(.flexible()),
-            ], alignment: .center, spacing: 10
+            columns: [GridItem(.adaptive(minimum: 160), spacing: 12)],
+            spacing: 12
         ) {
             ForEach(categories.data ?? [], id: \.id) {
                 category in CategoryItem(category: category)
@@ -75,34 +75,33 @@ struct CategoryItem: View {
         NavigationLink {
             CategoryDetailView(category: category)
         } label: {
-            VStack {
-                HStack {
+            // Same card layout as the Accounts grid: name and chevron, then the figure.
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) {
                     Text(category.attributes?.name ?? "Unknown")
+                        .font(.subheadline)
                         .fontWeight(.semibold)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Spacer()
+                    Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
-                        .foregroundStyle(Color.green)
                         .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tertiary)
                 }
-                .padding(.bottom, -4)
-                Divider().padding(.horizontal, -16)
                 let (amount, symbol) = totalAmountAndSymbol(for: category.attributes)
                 Text(formatAmount(amount, symbol: symbol))
-                    .font(.title)
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                    .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(amountColor(for: amount))
-                    .padding(.bottom, 4)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 7)
-            .frame(width: 175)
-            .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .contentShape(RoundedRectangle(cornerRadius: 18))
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardBackground()
+            .contentShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .contextMenu {

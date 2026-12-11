@@ -115,7 +115,7 @@ struct AccountBalanceChart: View {
                         .datePickerStyle(.compact)
                 }
                 .padding()
-                .background(.regularMaterial, in: .rect(cornerRadius: 10))
+                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12, style: .continuous))
             }
 
             if isLoading {
@@ -220,7 +220,7 @@ struct AccountBalanceChart: View {
                 }
             }
             .padding()
-            .background(.regularMaterial, in: .rect(cornerRadius: 10))
+            .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12, style: .continuous))
             .transition(
                 .asymmetric(
                     insertion: .opacity.combined(with: .scale(scale: 0.95)),

@@ -70,9 +70,9 @@ struct TransactionLocationCard: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 18.0))
-        .contentShape(RoundedRectangle(cornerRadius: 18.0))
+        .cardBackground()
+        .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
+        .contentShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
         .onTapGesture(perform: openInMaps)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(caption.map { "Location: \($0)" } ?? "Transaction location")

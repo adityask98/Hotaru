@@ -39,7 +39,6 @@ struct TransactionsView: View {
                     }
                     // Keeps the last row clear of the floating add button
                     .contentMargins(.bottom, 96, for: .scrollContent)
-                    .background(Color.clear)
                     .opacity(isApplyingFilter ? 0.5 : 1)
                     .animation(.easeInOut(duration: 0.2), value: isApplyingFilter)
                     .refreshable {
@@ -49,7 +48,8 @@ struct TransactionsView: View {
                     }
                 }
             }
-            .background(Color.clear)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .groupedPageBackground()
             .onAppear {
                 if transactions.transactions == nil {
                     Task {
@@ -80,10 +80,11 @@ struct TransactionsView: View {
                     Button {
                         filterShown = true
                     } label: {
-                        Image(systemName: transactions.hasActiveFilters
-                            ? "line.3.horizontal.decrease.circle.fill"
-                            : "line.3.horizontal.decrease.circle")
-                            .foregroundStyle(transactions.hasActiveFilters ? filterAccent : .primary)
+                        // Toolbar items already sit on a glass platter, so no `.circle`
+                        // variant; active filters are also listed as chips above the list.
+                        Image(systemName: "line.3.horizontal.decrease")
+                            .foregroundStyle(transactions
+                                .hasActiveFilters ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     }
                     .accessibilityLabel("Filter")
                     .accessibilityValue(transactions.hasActiveFilters ? "Active" : "Off")
@@ -109,7 +110,7 @@ struct TransactionsView: View {
             }
         }
         .sheet(isPresented: $addSheetShown) {
-            TransactionCreate().background(.ultraThinMaterial)
+            TransactionCreate()
         }
     }
 

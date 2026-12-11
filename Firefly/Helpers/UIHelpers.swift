@@ -79,6 +79,21 @@ func transactionTypeIcon(_ type: String) -> String {
     }
 }
 
+/// The glyph for a transaction type, drawn inside a tinted circle (`TransactionTypeBadge`),
+/// so these are the plain variants rather than `transactionTypeIcon`'s `.circle.fill` ones.
+func transactionTypeSymbol(_ type: String) -> String {
+    switch type {
+    case "withdrawal":
+        return "arrowshape.down.fill"
+    case "transfer":
+        return "arrow.left.arrow.right"
+    case "deposit":
+        return "arrowshape.up.fill"
+    default:
+        return "questionmark"
+    }
+}
+
 func transactionTypeStyle(_ type: String) -> LinearGradient {
     switch type {
     case "withdrawal":

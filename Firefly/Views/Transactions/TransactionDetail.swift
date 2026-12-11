@@ -116,13 +116,13 @@ struct TransactionDetail: View {
         .sheet(isPresented: $cloneSheetShown) {
             if let transaction = loadedTransaction {
                 TransactionCreate(initialTransaction: transaction)
-                    .background(.ultraThinMaterial)
             }
         }
         .toast(isPresenting: $showToast, tapToDismiss: false) {
             toastParams
         }
         .padding(.horizontal, 15)
+        .groupedPageBackground()
         .navigationTitle("Transaction Details")
         .toolbarTitleDisplayMode(.inline)
     }
@@ -422,8 +422,8 @@ struct TransactionInfoCard: View {
             }
         }
         .padding(.horizontal)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 18.0))
+        .cardBackground()
+        .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
     }
 }
 
@@ -614,8 +614,8 @@ struct SplitTransactionCard: View {
             }
         }
         .padding(.horizontal)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 18.0))
+        .cardBackground()
+        .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
     }
 }
 
@@ -630,8 +630,8 @@ struct NotesCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 18.0))
+        .cardBackground()
+        .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
     }
 }
 
@@ -649,8 +649,8 @@ struct TagsCard: View {
             .padding(.horizontal)
         }
         .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 18.0))
+        .cardBackground()
+        .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
     }
 }
 

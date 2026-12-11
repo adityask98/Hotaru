@@ -14,8 +14,6 @@ struct SearchPage: View {
                     }
                 } else if let searchResults = searchVM.searchResults {
                     if searchResults.data?.isEmpty == false {
-                        Text("Results for \"\(searchVM.searchDebouncedText)\"")
-                            .font(.headline)
                         SearchTransactionsView(transactions: searchResults)
                     } else {
                         ContentUnavailableView.search(text: searchVM.searchDebouncedText)
@@ -44,32 +42,14 @@ struct SearchPage: View {
 
 struct SearchTransactionsView: View {
     var transactions: Transactions
-    @State private var transactionsLoaded = false
-    @Environment(PendingDeleteManager.self) private var pendingDeleteManager
-
-    /// Hides rows pending delete (swipe/context-menu delete), matching `TransactionsList`.
-    private var visibleTransactions: [TransactionsDatum] {
-        (transactions.data ?? []).filter { datum in
-            guard let id = datum.id else { return true }
-            return !pendingDeleteManager.hiddenIDs.contains(id)
-        }
-    }
 
     var body: some View {
         ScrollView {
-            LazyVStack {
-                ForEach(visibleTransactions, id: \.id) { transactionData in
-                    TransactionsRow(transaction: transactionData)
-                        .animation(
-                            .easeIn(duration: 0.3).delay(0.05), value: transactionsLoaded
-                        )
-                        .onAppear {
-                            transactionsLoaded = true
-                        }
-                }
-            }
-            .transactionSwipeActionsContainer()
+            // Same day-grouped cards as the Transactions tab; search returns a single page.
+            TransactionsList(transactions: transactions, hasMorePages: false, onLoadMore: {})
+                .padding(.top, 8)
         }
+        .groupedPageBackground()
     }
 }
 

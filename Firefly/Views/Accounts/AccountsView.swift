@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AccountsView: View {
+    @Environment(MenuViewModel.self) private var menuViewModel
     @State private var accounts = AccountsViewModel()
     @State private var chartStore = ChartOverviewStore()
     @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
@@ -48,22 +49,21 @@ struct AccountsView: View {
                     }
                 }
             }
+            .groupedPageBackground()
             .navigationTitle(Text("Accounts"))
             .transactionNavigationDestination()
-            .overlay(
-                alignment: .bottomTrailing,
-                content: {
-                    FloatingButton(
-                        action: {
-                            withAnimation(.snappy) { amountHidden.toggle() }
-                        },
-                        imageSystemName: amountHidden ? "eye.slash.fill" : "eye.fill",
-                        accessibilityLabel: amountHidden ? "Show balances" : "Hide balances"
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // Persistent state, so a Toggle rather than a Button
+                    Toggle(
+                        "Hide Balances",
+                        systemImage: amountHidden ? "eye.slash" : "eye",
+                        isOn: $amountHidden.animation(.snappy)
                     )
+                    .toggleStyle(.button)
+                    .contentTransition(.symbolEffect(.replace))
                 }
-            )
-
-            .background(Color.clear)
+            }
             .scrollBounceBehavior(.always)
             .refreshable {
                 await accounts.fetchAccounts()
@@ -73,6 +73,11 @@ struct AccountsView: View {
             }
         }
         .transactionNavigationScope()
+        .overlay(alignment: .bottomTrailing) {
+            FloatingButton(action: {
+                menuViewModel.openTransactionSheet()
+            })
+        }
         .onAppear {
             if accounts.accounts == nil {
                 Task {
@@ -91,31 +96,29 @@ struct AccountsView: View {
             } label: {
                 HStack {
                     Text("Balance over time")
-                        .fontSize(15, .bold, design: .rounded)
+                        .font(.headline)
                     Spacer()
-                    ZStack {
-                        Circle()
-                            .fill(Color.gray.opacity(0.15))
-                            .frame(width: 26, height: 26)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 11, weight: .semibold))
-                            .rotationEffect(Angle.degrees(balanceChartExpanded ? 180 : 0))
-                            .animation(.bouncy, value: balanceChartExpanded)
-                    }
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .background(Color(.tertiarySystemFill), in: .circle)
+                        .rotationEffect(.degrees(balanceChartExpanded ? 180 : 0))
+                        .animation(.bouncy, value: balanceChartExpanded)
                 }
-                .contentShape(Rectangle())
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .foregroundStyle(.primary)
-            .padding(16)
+            .padding(CardStyle.padding)
+            .accessibilityValue(balanceChartExpanded ? "Expanded" : "Collapsed")
             .sensoryFeedback(.impact(weight: .light), trigger: balanceChartExpanded)
 
             if balanceChartExpanded {
                 AccountBalanceChart(store: chartStore)
             }
         }
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .cardBackground()
     }
 }
 
@@ -176,13 +179,12 @@ struct AccountItem: View {
             .padding(14)
             .frame(width: fixedWidth, alignment: .leading)
             .frame(maxWidth: fixedWidth == nil ? .infinity : nil, alignment: .leading)
-            .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .contentShape(RoundedRectangle(cornerRadius: 18))
+            .cardBackground()
+            .contentShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
             // Applied to the card rather than the link, so the zoom starts from the
             // card's clipped bounds.
             .matchedTransitionSource(id: transitionID, in: namespace) { source in
-                source.clipShape(RoundedRectangle(cornerRadius: 18))
+                source.clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
             }
         }
         .buttonStyle(.plain)

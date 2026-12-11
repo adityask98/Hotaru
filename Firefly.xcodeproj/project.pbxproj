@@ -11,6 +11,7 @@
 		480EAAD82C158F2D0038ADF7 /* RequestBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480EAAD72C158F2D0038ADF7 /* RequestBuilder.swift */; };
 		4812B0062F0100000000AA06 /* LoadState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4812B0052F0100000000AA05 /* LoadState.swift */; };
 		48177F5F2DD0499C00358BC8 /* FloatingButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48177F5E2DD0499C00358BC8 /* FloatingButton.swift */; };
+		48CA4D022F10000000AA0002 /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48CA4D012F10000000AA0001 /* Card.swift */; };
 		48177F612DD04BD000358BC8 /* SearchPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48177F602DD04BD000358BC8 /* SearchPage.swift */; };
 		48177F642DD05C1D00358BC8 /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48177F632DD05C1D00358BC8 /* SearchViewModel.swift */; };
 		48177F6B2DD0779F00358BC8 /* SystemAbout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48177F6A2DD0779F00358BC8 /* SystemAbout.swift */; };
@@ -89,6 +90,7 @@
 		480EAAD72C158F2D0038ADF7 /* RequestBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequestBuilder.swift; sourceTree = "<group>"; };
 		4812B0052F0100000000AA05 /* LoadState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadState.swift; sourceTree = "<group>"; };
 		48177F5E2DD0499C00358BC8 /* FloatingButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingButton.swift; sourceTree = "<group>"; };
+		48CA4D012F10000000AA0001 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		48177F602DD04BD000358BC8 /* SearchPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchPage.swift; sourceTree = "<group>"; };
 		48177F632DD05C1D00358BC8 /* SearchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchViewModel.swift; sourceTree = "<group>"; };
 		48177F6A2DD0779F00358BC8 /* SystemAbout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAbout.swift; sourceTree = "<group>"; };
@@ -360,6 +362,7 @@
 			children = (
 				48831AE72C71E724005DBBF4 /* PrimaryButton.swift */,
 				48177F5E2DD0499C00358BC8 /* FloatingButton.swift */,
+				48CA4D012F10000000AA0001 /* Card.swift */,
 				48985AD32DE5EBFF00F79BC9 /* TransactionsRelated.swift */,
 				48A66F822DFC6A1A007E6F7A /* TransactionsAddEditRelated.swift */,
 			);
@@ -703,6 +706,7 @@
 				48B9CE702C3D182F00AF7BA8 /* AccountsAutocomplete.swift in Sources */,
 				4890B2782C56141F0032BE86 /* TransactionDetailViewModel.swift in Sources */,
 				48177F5F2DD0499C00358BC8 /* FloatingButton.swift in Sources */,
+				48CA4D022F10000000AA0002 /* Card.swift in Sources */,
 				4812B0062F0100000000AA06 /* LoadState.swift in Sources */,
 				48177F6E2DD078FF00358BC8 /* SystemAboutViewModel.swift in Sources */,
 				485B05A92DF49A1B007D3158 /* TransactionsAPIProviders.swift in Sources */,

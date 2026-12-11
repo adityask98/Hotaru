@@ -26,17 +26,13 @@ extension HomeSectionHeader where Accessory == EmptyView {
     }
 }
 
-/// The dashboard's standard card treatment.
+/// The dashboard's standard card: the shared `Card`, inset from the screen edges.
 struct HomeCard<Content: View>: View {
-    var padding: CGFloat = 16
+    var padding: CGFloat = CardStyle.padding
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        content()
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+        Card(padding: padding, content: content)
             .padding(.horizontal)
     }
 }

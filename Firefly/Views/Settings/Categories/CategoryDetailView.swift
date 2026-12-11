@@ -38,6 +38,7 @@ struct CategoryDetailView: View {
                 }
             }
         }
+        .groupedPageBackground()
         .onAppear {
             Task {
                 if viewModel.transactions == nil {

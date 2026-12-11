@@ -104,7 +104,9 @@ struct CategoriesDonut: View {
                 selectedAngle = nil
             }
         }
-        .padding()
+        .padding(CardStyle.padding)
+        .cardBackground()
+        .padding(.horizontal)
     }
 
     private func findCategory(for angle: Int) -> CategoriesInsightElement? {
