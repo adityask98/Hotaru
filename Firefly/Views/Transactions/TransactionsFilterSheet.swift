@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// Accent used for filter UI (the app has no AccentColor set). Dark text on
-/// this fill is high-contrast; don't use it as text/icon colour on light grey.
-let filterAccent = Color(red: 1.0, green: 0.616, blue: 0.361) // #FF9D5C
-let filterAccentText = Color(red: 0.169, green: 0.078, blue: 0) // #2B1400
-
 /// Filter editor presented as a sheet. It edits a *draft* copy of the filter;
 /// nothing reaches the view model until the user taps Apply, and dismissing
 /// the sheet discards the draft.
@@ -54,7 +49,6 @@ struct TransactionsFilterSheet: View {
                     Text("Defaults to the last month.")
                 }
             }
-            .tint(filterAccent)
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -120,13 +114,9 @@ struct TransactionsFilterChips: View {
                     .font(.caption2.weight(.bold))
             }
             .font(.footnote.weight(.semibold))
-            .fontDesign(.rounded)
-            .foregroundStyle(filterAccentText)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(filterAccent, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
         .accessibilityLabel(text)
         .accessibilityHint("Clears \(label) filter")
     }

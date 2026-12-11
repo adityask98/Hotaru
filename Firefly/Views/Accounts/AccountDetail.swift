@@ -13,8 +13,10 @@ struct AccountDetail: View {
 
     var body: some View {
         ScrollView {
-            VStack {
+            VStack(spacing: 4) {
                 Text("Current balance")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 Text(
                     formatAmount(
                         account.attributes?.currentBalance ?? "Unknown",
@@ -23,10 +25,10 @@ struct AccountDetail: View {
                 )
                 .font(.largeTitle)
                 .fontWeight(.bold)
-                .padding(.top, 1)
+                .monospacedDigit()
                 .redacted(reason: amountHidden ? .placeholder : [])
             }
-            .padding(.top, 40)
+            .padding(.top, 32)
             .padding(.bottom)
 
             // Notes
@@ -36,6 +38,8 @@ struct AccountDetail: View {
                 AccountNumberCopiableView(
                     label: "Account Number", value: account.attributes?.accountNumber
                 )
+                .cardBackground()
+                .padding(.horizontal)
             }
 
             HStack {
@@ -43,7 +47,10 @@ struct AccountDetail: View {
                     .fontWeight(.bold)
                     .font(.title2)
                 Spacer()
-            }.padding()
+            }
+            .padding(.horizontal)
+            .padding(.top, 24)
+            .padding(.bottom, 8)
 
             if viewModel.transactionsIsLoading && viewModel.transactions?.data?.isEmpty != false {
                 LoadingSpinner()
@@ -64,7 +71,9 @@ struct AccountDetail: View {
                     }
                 )
             }
-        }.onAppear {
+        }
+        .groupedPageBackground()
+        .onAppear {
             Task {
                 if viewModel.transactions == nil {
                     await viewModel.fetchTransactions()
@@ -154,10 +163,8 @@ struct AccountNumberCopiableView: View {
                 .fontDesign(.monospaced)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(CardStyle.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .compositingGroup()
         .opacity(empty ? 0.75 : 1)
         .sensoryFeedback(.success, trigger: feedbackTrigger)
@@ -183,8 +190,7 @@ struct NotesDisplayField: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal)
-                .background(.ultraThinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 18.0))
+                .cardBackground()
             }.padding()
         }
     }

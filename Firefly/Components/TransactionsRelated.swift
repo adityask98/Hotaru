@@ -80,11 +80,69 @@ extension View {
     }
 }
 
+/// One calendar day's transactions, in the order the API returned them (newest first).
+struct TransactionDay: Identifiable {
+    let id: Date
+    let transactions: [TransactionsDatum]
+
+    /// Groups consecutive transactions by the day they happened on. Transactions whose
+    /// date can't be parsed are kept with the day before them rather than dropped.
+    static func group(_ transactions: [TransactionsDatum]) -> [TransactionDay] {
+        let calendar = Calendar.current
+        var days: [TransactionDay] = []
+        var currentDay: Date?
+        var bucket: [TransactionsDatum] = []
+
+        for datum in transactions {
+            let day = datum.date.map { calendar.startOfDay(for: $0) } ?? currentDay ?? .distantPast
+            if day != currentDay, !bucket.isEmpty, let currentDay {
+                days.append(TransactionDay(id: currentDay, transactions: bucket))
+                bucket = []
+            }
+            currentDay = day
+            bucket.append(datum)
+        }
+        if let currentDay, !bucket.isEmpty {
+            days.append(TransactionDay(id: currentDay, transactions: bucket))
+        }
+        return days
+    }
+
+    /// Net of the day's withdrawals and deposits (transfers move money between the user's own
+    /// accounts, so they're left out), or `nil` when the day mixes currencies or has only transfers.
+    var netTotal: (amount: Decimal, symbol: String?, decimalPlaces: Int?)? {
+        let counted = transactions.compactMap { datum -> TransactionsTransaction? in
+            guard let first = datum.attributes?.transactions?.first,
+                  first.type == "withdrawal" || first.type == "deposit" else { return nil }
+            return first
+        }
+        guard let first = counted.first,
+              counted.allSatisfy({ $0.currencyCode == first.currencyCode }) else { return nil }
+
+        let net = transactions.reduce(Decimal.zero) { sum, datum in
+            switch datum.attributes?.transactions?.first?.type ?? "" {
+            case "withdrawal": sum - calculateTransactionTotalAmount(datum)
+            case "deposit": sum + calculateTransactionTotalAmount(datum)
+            default: sum
+            }
+        }
+        return (net, first.currencySymbol, first.currencyDecimalPlaces)
+    }
+}
+
+extension TransactionsDatum {
+    /// When the (first split of the) transaction happened.
+    var date: Date? {
+        attributes?.transactions?.first?.date.flatMap { CachedFormatters.iso8601.date(from: $0) }
+    }
+}
+
+/// A transaction list grouped into one card per day, with the day and its net total above
+/// each card. Pages in more results as the end of the list scrolls into view.
 struct TransactionsList: View {
     var transactions: Transactions?
     var hasMorePages: Bool
     let onLoadMore: () -> Void
-    @State private var opacity = 0.1
     @Environment(PendingDeleteManager.self) private var pendingDeleteManager
 
     private var visibleTransactions: [TransactionsDatum] {
@@ -95,45 +153,142 @@ struct TransactionsList: View {
     }
 
     var body: some View {
-        LazyVStack {
+        LazyVStack(alignment: .leading, spacing: 20) {
             // Checks the visible rows, so hiding the last one (pending delete) shows
             // the empty state rather than a blank screen
             if transactions?.data != nil, visibleTransactions.isEmpty {
                 EmptyStateView(message: "No transactions in this period")
             } else {
-                ForEach(visibleTransactions, id: \.id) { transactionData in
-                    TransactionsRow(transaction: transactionData)
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
+                ForEach(TransactionDay.group(visibleTransactions)) { day in
+                    VStack(alignment: .leading, spacing: 8) {
+                        TransactionDayHeader(day: day)
+                        TransactionRowsCard(transactions: day.transactions, dateStyle: .time)
+                    }
                 }
                 // Only page while there is loaded, non-empty data — otherwise the
                 // spinner would show forever and refire load-more on empty results
                 if hasMorePages, transactions?.data?.isEmpty == false {
                     LoadingSpinner()
+                        .frame(maxWidth: .infinity)
                         .onAppear {
                             onLoadMore()
                         }
                 }
             }
         }
+        .padding(.horizontal)
         .transactionSwipeActionsContainer()
-        .opacity(opacity)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.1)) {
-                opacity = 1.0
-            }
-        }
-        //    .listStyle(PlainListStyle())
-        //    .background(Color.clear)
     }
 }
 
+/// "Today", "Yesterday", the weekday within the last week, otherwise the date — with the
+/// day's net total trailing.
+struct TransactionDayHeader: View {
+    let day: TransactionDay
+
+    private var title: String {
+        let calendar = Calendar.current
+        let date = day.id
+        if calendar.isDateInToday(date) {
+            return String(localized: "Today")
+        }
+        if calendar.isDateInYesterday(date) {
+            return String(localized: "Yesterday")
+        }
+        if let daysAgo = calendar.dateComponents([.day], from: date, to: .now).day, daysAgo < 7 {
+            return date.formatted(.dateTime.weekday(.wide))
+        }
+        if calendar.isDate(date, equalTo: .now, toGranularity: .year) {
+            return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+            Spacer()
+            if let total = day.netTotal, total.amount != 0 {
+                Text(signedAmountText(total.amount, symbol: total.symbol, decimalPlaces: total.decimalPlaces))
+                    .monospacedDigit()
+                    .accessibilityLabel(
+                        "Net \(signedAmountText(total.amount, symbol: total.symbol, decimalPlaces: total.decimalPlaces))"
+                    )
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Transaction rows stacked in a single card, separated by inset dividers.
+struct TransactionRowsCard: View {
+    let transactions: [TransactionsDatum]
+    var dateStyle: TransactionRowDateStyle = .relativeDay
+
+    /// Matches the row's icon, so the divider lines up with the text column.
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = TransactionTypeBadge.defaultSize
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(transactions.enumerated()), id: \.element.id) { index, transaction in
+                if index > 0 {
+                    Divider()
+                        .padding(.leading, TransactionsRow.horizontalPadding + iconSize + TransactionsRow.iconSpacing)
+                }
+                TransactionsRow(transaction: transaction, dateStyle: dateStyle)
+            }
+        }
+        .cardBackground()
+        .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
+    }
+}
+
+/// The tinted circular symbol that leads a transaction row.
+struct TransactionTypeBadge: View {
+    static let defaultSize: CGFloat = 40
+
+    let type: String
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = TransactionTypeBadge.defaultSize
+
+    var body: some View {
+        let color = transactionTypeColor(type: type)
+        Image(systemName: transactionTypeSymbol(type))
+            .font(.body.weight(.semibold))
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+            .background(color.opacity(0.15), in: .circle)
+            .accessibilityHidden(true)
+    }
+}
+
+/// What a row shows under its amount.
+enum TransactionRowDateStyle {
+    /// "Today", the weekday, or the date — for rows outside a day-grouped list.
+    case relativeDay
+    /// The time of day — for rows under a day header.
+    case time
+}
+
+/// Formats an amount with an explicit sign: "−" for negative, "+" for positive.
+func signedAmountText(_ amount: Decimal, symbol: String?, decimalPlaces: Int?) -> String {
+    let formatted = formatAmount(abs(amount), symbol: symbol, decimalPlaces: decimalPlaces)
+    if amount < 0 {
+        return "−\(formatted)"
+    }
+    return amount > 0 ? "+\(formatted)" : formatted
+}
+
 struct TransactionsRow: View {
+    static let horizontalPadding: CGFloat = 16
+    static let iconSpacing: CGFloat = 12
+
     var transaction: TransactionsDatum
-    @State private var isActiveNav = true
-    var showDate = true
+    var dateStyle: TransactionRowDateStyle = .relativeDay
     var showAccount = true
-    var animate = true
     var showContextEditAction = true
     var showContextDeleteAction = true
     var showContextWebviewAction = true
@@ -141,117 +296,140 @@ struct TransactionsRow: View {
 
     init(
         transaction: TransactionsDatum,
-        showDate: Bool = true,
+        dateStyle: TransactionRowDateStyle = .relativeDay,
         showAccount: Bool = true,
-        animate: Bool = true,
         showContextEditAction: Bool = true,
         showContextDeleteAction: Bool = true,
         showContextWebviewAction: Bool = true
     ) {
         self.transaction = transaction
-        self.showDate = showDate
+        self.dateStyle = dateStyle
         self.showAccount = showAccount
-        self.animate = animate
         self.showContextEditAction = showContextEditAction
         self.showContextDeleteAction = showContextDeleteAction
         self.showContextWebviewAction = showContextWebviewAction
     }
 
-    @State private var opacity = 1.0
-    @State private var showingActionSheet = false
     @State private var editSheetShown = false
     @State private var cloneSheetShown = false
     @State private var deleteAlertShown = false
     @State private var cloneLoading = false
     @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var swipeActionsEnabled = false
-    @ScaledMetric(relativeTo: .title) private var typeIconFrame: CGFloat = 60
 
     @Environment(\.transactionZoomNamespace) private var zoomNamespace
     /// Per-row zoom source — see `TransactionRoute`.
     @State private var zoomSourceID = UUID().uuidString
 
+    private var first: TransactionsTransaction? {
+        transaction.attributes?.transactions?.first
+    }
+
+    private var type: String {
+        first?.type ?? "unknown"
+    }
+
+    /// Withdrawals read as money out, deposits as money in; transfers are unsigned.
+    private var signedAmount: Decimal {
+        let total = calculateTransactionTotalAmount(transaction)
+        switch type {
+        case "withdrawal": return -total
+        case "deposit": return total
+        default: return 0
+        }
+    }
+
+    private var amountText: String {
+        let symbol = first?.currencySymbol
+        let places = first?.currencyDecimalPlaces
+        if type == "withdrawal" || type == "deposit" {
+            return signedAmountText(signedAmount, symbol: symbol, decimalPlaces: places)
+        }
+        return formatAmount(calculateTransactionTotalAmount(transaction), symbol: symbol, decimalPlaces: places)
+    }
+
+    /// Category, then the account the money moved through.
+    private var subtitle: String {
+        if transaction.isSplitTransaction {
+            let count = transaction.attributes?.transactions?.count ?? 0
+            return String(localized: "Split · \(count) parts")
+        }
+        var parts: [String] = []
+        if let category = first?.categoryName, !category.isEmpty {
+            parts.append(category)
+        }
+        if showAccount {
+            switch type {
+            case "deposit":
+                if let name = first?.destinationName {
+                    parts.append(name)
+                }
+            case "transfer":
+                if let source = first?.sourceName, let destination = first?.destinationName {
+                    parts.append("\(source) → \(destination)")
+                }
+            default:
+                if let name = first?.sourceName {
+                    parts.append(name)
+                }
+            }
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var dateText: String {
+        guard let date = transaction.date else { return "" }
+        switch dateStyle {
+        case .time:
+            return date.formatted(date: .omitted, time: .shortened)
+        case .relativeDay:
+            return formatDate(first?.date)
+        }
+    }
+
     var body: some View {
         NavigationLink(
             value: TransactionRoute(transactionID: transaction.id ?? "", zoomSourceID: zoomSourceID)
         ) {
-            VStack {
-                HStack {
-                    Image(
-                        systemName: transactionTypeIcon(
-                            transaction.attributes?.transactions?.first?.type ?? "unknown"
-                        )
-                    )
-                    .foregroundStyle(
-                        transactionTypeStyle(
-                            transaction.attributes?.transactions?.first?.type ?? "unknown"
-                        )
-                    )
-                    .frame(width: typeIconFrame, height: typeIconFrame)
-                    .font(.title)
+            HStack(spacing: Self.iconSpacing) {
+                TransactionTypeBadge(type: type)
 
-                    VStack(alignment: .leading) {
-                        Text(
-                            transactionMainTitle(transaction)
-                        )
-                        .font(.headline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(transactionMainTitle(transaction))
+                        .font(.body.weight(.semibold))
                         .lineLimit(1)
-                        Text(
-                            formatAmount(
-                                calculateTransactionTotalAmount(transaction),
-                                symbol: transaction.attributes?.transactions?.first?.currencySymbol
-                            )
-                        )
-                        .font(.largeTitle)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing) {
-                        Spacer()
-
-                        // In case of split Transaction
-                        if transaction.isSplitTransaction {
-                            if showAccount {
-                                SplitBadge()
-                            }
-                        } else {
-                            if showAccount {
-                                if transaction.attributes?.transactions?.first?.sourceName != nil {
-                                    Text(
-                                        transaction.attributes?.transactions?.first?.sourceName
-                                            ?? "Source Error"
-                                    )
-                                    .font(.subheadline)
-                                    .foregroundStyle(.gray)
-                                }
-                            }
-                        }
-                        if showDate {
-                            Text(formatDate(transaction.attributes?.transactions?.first?.date))
-                                .foregroundStyle(.gray)
-                        }
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8) // Add padding inside the HStack
+
+                Spacer(minLength: 8)
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(amountText)
+                        .font(.body.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(type == "deposit" ? Color.green : Color.primary)
+                        .lineLimit(1)
+                    if !dateText.isEmpty {
+                        Text(dateText)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .layoutPriority(1)
             }
-            .background(.ultraThinMaterial, in: .rect(cornerRadius: 12))
-            // Anchored inside the row's padding so the zoom starts from the card's
-            // visible bounds rather than the full-width tappable area.
-            .zoomSource(id: zoomSourceID, in: zoomNamespace, cornerRadius: 12)
-            .padding(.horizontal) // Add horizontal padding to the entire row
-            .padding(.vertical, 2)
+            .padding(.horizontal, Self.horizontalPadding)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .zoomSource(id: zoomSourceID, in: zoomNamespace, cornerRadius: 0)
+            .accessibilityElement(children: .combine)
         }
         .buttonStyle(.plain)
-        .transition(.opacity.animation(.easeInOut(duration: 0.3)))
-        .opacity(opacity)
-        .onAppear {
-            if animate {
-                withAnimation(.easeInOut(duration: 0.1)) {
-                    opacity = 1.0
-                }
-            }
-        }
         // Only take effect inside a `transactionSwipeActionsContainer()`; the context
         // menu stays available either way.
         .swipeActions(edge: .leading) {
@@ -283,8 +461,8 @@ struct TransactionsRow: View {
                 }
             }
 
-            if showContextWebviewAction {
-                WebviewButton(url: WebviewPaths.transaction(transaction.id!))
+            if showContextWebviewAction, let id = transaction.id {
+                WebviewButton(url: WebviewPaths.transaction(id))
             }
 
             // Clone menu
@@ -311,7 +489,6 @@ struct TransactionsRow: View {
             isPresented: $cloneSheetShown,
             content: {
                 TransactionCreate(initialTransaction: transaction)
-                    .background(.ultraThinMaterial)
             }
         )
         .alert(

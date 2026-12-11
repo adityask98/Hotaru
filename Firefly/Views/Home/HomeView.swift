@@ -42,6 +42,7 @@ struct HomeView: View {
             }
             // Keeps the last section clear of the floating add button
             .contentMargins(.bottom, 96, for: .scrollContent)
+            .groupedPageBackground()
             .refreshable {
                 await refreshAll()
             }
@@ -91,7 +92,6 @@ struct HomeView: View {
                 menuViewModel.openTransactionSheet()
             })
         }
-        .background(.ultraThinMaterial)
     }
 
     /// The page's single period control — the menu picks the period, and its label
@@ -113,21 +113,19 @@ struct HomeView: View {
                 }
                 .font(.subheadline)
                 .fontWeight(.medium)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(.ultraThinMaterial, in: Capsule())
             }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
             .accessibilityLabel("Period, \(range.label)")
 
             if selectedPeriod == .custom {
-                VStack(spacing: 10) {
-                    DatePicker("Start", selection: $customStartDate, displayedComponents: .date)
-                    DatePicker("End", selection: $customEndDate, displayedComponents: .date)
+                Card(padding: 14) {
+                    VStack(spacing: 10) {
+                        DatePicker("Start", selection: $customStartDate, displayedComponents: .date)
+                        DatePicker("End", selection: $customEndDate, displayedComponents: .date)
+                    }
+                    .datePickerStyle(.compact)
                 }
-                .datePickerStyle(.compact)
-                .padding(14)
-                .background(.ultraThinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
             }
         }
         .padding(.horizontal)
@@ -140,13 +138,14 @@ struct HomeView: View {
                     CategoriesView()
                 }
             }
-            CategoriesBarChart(
-                startDate: range.start,
-                endDate: range.end,
-                insightStore: insightStore,
-                refreshTrigger: refreshTrigger
-            )
-            .padding(.horizontal)
+            HomeCard {
+                CategoriesBarChart(
+                    startDate: range.start,
+                    endDate: range.end,
+                    insightStore: insightStore,
+                    refreshTrigger: refreshTrigger
+                )
+            }
         }
     }
 

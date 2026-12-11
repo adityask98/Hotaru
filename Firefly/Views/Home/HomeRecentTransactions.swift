@@ -35,12 +35,9 @@ struct HomeRecentTransactions: View {
                             .foregroundStyle(.secondary)
                     }
                 } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(visible, id: \.id) { transaction in
-                            TransactionsRow(transaction: transaction)
-                        }
-                    }
-                    .transactionSwipeActionsContainer()
+                    TransactionRowsCard(transactions: visible)
+                        .padding(.horizontal)
+                        .transactionSwipeActionsContainer()
                 }
             }
         }

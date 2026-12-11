@@ -30,7 +30,7 @@ struct Settings: View {
     @AppStorage(UserDefaultKeys.attachLocationToTransactions) private var attachLocation = true
     @AppStorage(UserDefaultKeys.writeLocationToNotes) private var writeLocationToNotes = false
     @AppStorage(UserDefaultKeys.minimizeTabBarOnScroll) private var minimizeTabBarOnScroll = true
-    @AppStorage(UserDefaultKeys.hideTabTitles) private var hideTabTitles = true
+    @AppStorage(UserDefaultKeys.hideTabTitles) private var hideTabTitles = false
 
     var body: some View {
         NavigationStack {
