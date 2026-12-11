@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 // MARK: - PendingDeleteManager
@@ -12,20 +11,21 @@ import SwiftUI
 ///
 /// The timeout is configurable in Settings (`UserDefaultKeys.undoTimeoutSeconds`).
 @MainActor
-final class PendingDeleteManager: ObservableObject {
+@Observable
+final class PendingDeleteManager {
     struct PendingDelete: Identifiable, Equatable {
         let id: String
         let title: String
     }
 
     /// The delete currently awaiting its timeout (drives the snackbar).
-    @Published private(set) var pending: PendingDelete?
+    private(set) var pending: PendingDelete?
 
     /// IDs hidden from transaction lists: pending deletes plus already-committed
     /// deletes that the server-backed lists haven't refreshed away yet.
-    @Published private(set) var hiddenIDs: Set<String> = []
+    private(set) var hiddenIDs: Set<String> = []
 
-    private var countdownTask: Task<Void, Never>?
+    @ObservationIgnored private var countdownTask: Task<Void, Never>?
 
     static let defaultTimeoutSeconds = 5
 

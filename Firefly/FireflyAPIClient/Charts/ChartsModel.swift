@@ -32,8 +32,9 @@ typealias ChartOverview = [ChartOverviewElement]
 /// don't pile up duplicate in-flight requests. Successful results stay cached
 /// until `invalidate()` is called; failures are not cached.
 @MainActor
-final class ChartOverviewStore: ObservableObject {
-    private var inFlight: [String: Task<ChartOverview, Error>] = [:]
+@Observable
+final class ChartOverviewStore {
+    @ObservationIgnored private var inFlight: [String: Task<ChartOverview, Error>] = [:]
 
     func overview(
         startDate: String,

@@ -1,24 +1,31 @@
-import Combine
 import Foundation
 
 @MainActor
-class SearchViewModel: ObservableObject {
-    @Published var searchText = ""
-    @Published var searchDebouncedText = ""
-    @Published var searchResults: Transactions?
-    @Published var isLoading = false
-    @Published var errorMessage: String?
-    private var searchTask: Task<Void, Never>?
-
-    init() {
-        setupSearchTextDebounce()
+@Observable
+final class SearchViewModel {
+    /// Bound to the search field. Each change restarts the debounce; once typing
+    /// pauses, `searchDebouncedText` catches up and the view runs the search.
+    var searchText = "" {
+        didSet { scheduleDebounce() }
     }
 
-    func setupSearchTextDebounce() {
-        searchDebouncedText = searchText
-        $searchText
-            .debounce(for: .seconds(0.75), scheduler: RunLoop.main)
-            .assign(to: &$searchDebouncedText)
+    private(set) var searchDebouncedText = ""
+    var searchResults: Transactions?
+    var isLoading = false
+    var errorMessage: String?
+
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    @ObservationIgnored private var debounceTask: Task<Void, Never>?
+
+    private func scheduleDebounce() {
+        debounceTask?.cancel()
+        debounceTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.75))
+            guard !Task.isCancelled, let self else { return }
+            if searchDebouncedText != searchText {
+                searchDebouncedText = searchText
+            }
+        }
     }
 
     func search() {
@@ -60,12 +67,8 @@ class SearchViewModel: ObservableObject {
             throw TransactionsModelError.invalidResponse(statusCode: (response as? HTTPURLResponse)?.statusCode)
         }
 
-        do {
-            let decoder = JSONDecoder()
-            let result = try decoder.decode(Transactions.self, from: data)
-
-            searchResults = result
-            isLoading = false
-        }
+        let result = try JSONDecoder().decode(Transactions.self, from: data)
+        searchResults = result
+        isLoading = false
     }
 }

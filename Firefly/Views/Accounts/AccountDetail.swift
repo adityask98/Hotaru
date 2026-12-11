@@ -1,14 +1,14 @@
 import SwiftUI
 
 struct AccountDetail: View {
-    @State var account: AccountsDatum
-    @StateObject private var viewModel: AccountDetailViewModel
-    @Environment(\.openURL) var openURL
+    let account: AccountsDatum
+    @State private var viewModel: AccountDetailViewModel
+    @Environment(\.openURL) private var openURL
     @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
 
     init(account: AccountsDatum) {
-        _account = .init(initialValue: account)
-        _viewModel = StateObject(wrappedValue: AccountDetailViewModel(accountID: account.id ?? "1"))
+        self.account = account
+        _viewModel = State(initialValue: AccountDetailViewModel(accountID: account.id ?? "1"))
     }
 
     var body: some View {
@@ -96,7 +96,7 @@ struct AccountDetail: View {
                     }
                 }
             }
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Open Webview", systemImage: "safari") {
                         if let accountID = account.id {

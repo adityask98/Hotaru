@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct CategoriesView: View {
-    @StateObject private var viewMModel = CategoriesViewModel()
-    @StateObject private var insightStore = CategoriesInsightStore()
+    @State private var viewMModel = CategoriesViewModel()
+    @State private var insightStore = CategoriesInsightStore()
     @State private var didLoadOnce = false
 
     var body: some View {
@@ -41,7 +41,7 @@ struct CategoriesView: View {
 }
 
 struct CategoriesBodyView: View {
-    @State var categories: Categories
+    let categories: Categories
 
     @State private var opacity = 0.1
 
@@ -94,7 +94,7 @@ struct CategoryItem: View {
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .foregroundColor(amountColor(for: amount))
+                    .foregroundStyle(amountColor(for: amount))
                     .padding(.bottom, 4)
             }
             .padding(.horizontal)

@@ -83,7 +83,7 @@ struct TransactionsFilterSheet: View {
 /// Active filters as removable chips. Lives at the top of the list's scroll
 /// content (scrolls away) and renders nothing when no filter is active.
 struct TransactionsFilterChips: View {
-    @ObservedObject var transactions: TransactionsViewModel
+    let transactions: TransactionsViewModel
     let onChange: () -> Void
 
     var body: some View {

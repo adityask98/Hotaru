@@ -1,17 +1,13 @@
 import SwiftUI
 
 struct CategoryDetailView: View {
-    @State var category: CategoriesDatum?
-    @Environment(\.openURL) var openURL
-    @StateObject private var viewModel: CategoryDetailViewModel
+    let category: CategoriesDatum?
+    @Environment(\.openURL) private var openURL
+    @State private var viewModel: CategoryDetailViewModel
 
     init(category: CategoriesDatum? = nil) {
-        _category = .init(initialValue: category)
-        _viewModel = StateObject(
-            wrappedValue: CategoryDetailViewModel(
-                categoryId: category?.id ?? "1"
-            )
-        )
+        self.category = category
+        _viewModel = State(initialValue: CategoryDetailViewModel(categoryId: category?.id ?? "1"))
     }
 
     var body: some View {
@@ -67,7 +63,7 @@ struct CategoryDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(category?.attributes?.name ?? "Unknown Category")
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Open Webview", systemImage: "safari") {
                         if let categoryID = category?.id {

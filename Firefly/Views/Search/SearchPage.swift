@@ -1,8 +1,7 @@
 import SwiftUI
 
 struct SearchPage: View {
-    @StateObject var searchVM = SearchViewModel()
-    @ScaledMetric(relativeTo: .largeTitle) private var promptIconSize: CGFloat = 70
+    @State private var searchVM = SearchViewModel()
 
     var body: some View {
         NavigationStack {
@@ -19,35 +18,19 @@ struct SearchPage: View {
                             .font(.headline)
                         SearchTransactionsView(transactions: searchResults)
                     } else {
-                        EmptyStateView(
-                            icon: "magnifyingglass",
-                            message: "No results for \"\(searchVM.searchDebouncedText)\""
-                        )
+                        ContentUnavailableView.search(text: searchVM.searchDebouncedText)
                     }
                 } else {
                     // No search has run yet (empty field, or debounce still pending)
-                    VStack {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: promptIconSize))
-                            .foregroundColor(.gray.opacity(0.7))
-                            .padding()
-
-                        Text("Search for transactions")
-                            .font(.headline)
-                            .multilineTextAlignment(.center)
-                            .foregroundColor(.gray)
-                            .padding(.horizontal)
-
-                        Text("Enter keywords in the search bar above")
-                            .font(.subheadline)
-                            .foregroundColor(.gray.opacity(0.8))
-                            .padding(.top, 5)
-                    }
-                    .padding()
+                    ContentUnavailableView(
+                        "Search for transactions",
+                        systemImage: "magnifyingglass",
+                        description: Text("Enter keywords in the search bar.")
+                    )
                 }
             }
             .scrollDismissesKeyboard(.immediately)
-            .searchable(text: $searchVM.searchText, placement: .toolbar, prompt: "Search...")
+            .searchable(text: $searchVM.searchText, placement: .toolbar, prompt: "Search transactions")
             .onChange(of: searchVM.searchDebouncedText) { _, _ in
                 searchVM.search()
             }
@@ -62,7 +45,7 @@ struct SearchPage: View {
 struct SearchTransactionsView: View {
     var transactions: Transactions
     @State private var transactionsLoaded = false
-    @EnvironmentObject private var pendingDeleteManager: PendingDeleteManager
+    @Environment(PendingDeleteManager.self) private var pendingDeleteManager
 
     /// Hides rows pending delete (swipe/context-menu delete), matching `TransactionsList`.
     private var visibleTransactions: [TransactionsDatum] {

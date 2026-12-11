@@ -1,28 +1,13 @@
 import SwiftUI
 
-// MARK: - Notification Listeners
-
-// Transaction events from other views are observed via .onReceive in the body,
-// using AppNotifications constants defined in NotificationConstants.swift
-
-enum TransactionsFilterType: String {
-    case all = "All"
-    case withdrawal = "Withdrawal"
-    case deposit = "Deposit"
-    case expense = "Expense"
-    case transfer = "Transfer"
-}
-
-@MainActor
 struct TransactionsView: View {
-    @StateObject private var transactions = TransactionsViewModel()
+    @State private var transactions = TransactionsViewModel()
     @State var addSheetShown = false
     @State private var filterShown = false
     /// Dims the list while an explicitly applied filter loads, so the old results
     /// don't read as the new ones. Pull-to-refresh, background refreshes and
     /// load-more leave the list at full opacity.
     @State private var isApplyingFilter = false
-    @EnvironmentObject var menuViewModel: MenuViewModel
 
     var body: some View {
         NavigationStack {

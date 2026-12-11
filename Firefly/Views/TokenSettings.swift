@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 struct TokenSettings: View {
     @Environment(\.dismiss) var dismiss
-    @StateObject private var tokenSettingsValues = TokenSettingsViewModel()
+    @State private var tokenSettingsValues = TokenSettingsViewModel()
     @FocusState private var tokenFocused: Bool
     @State private var showToast = false
     @State private var toastParams = AlertToast(displayMode: .alert, type: .regular)
@@ -435,7 +435,8 @@ enum CredentialSaveError: Error {
 }
 
 @MainActor
-class TokenSettingsViewModel: ObservableObject {
+@Observable
+final class TokenSettingsViewModel {
     enum HTTPProtocolOption: String, Equatable {
         case https
         case http
@@ -454,25 +455,25 @@ class TokenSettingsViewModel: ObservableObject {
         case failure
     }
 
-    @Published var token = "" {
+    var token = "" {
         didSet { testState = .idle; testErrorMessage = ""; saved = false }
     }
 
-    @Published var protocolOption: HTTPProtocolOption = .https {
+    var protocolOption: HTTPProtocolOption = .https {
         didSet { testState = .idle; testErrorMessage = ""; saved = false }
     }
 
-    @Published var domain = "" {
+    var domain = "" {
         didSet { testState = .idle; testErrorMessage = ""; saved = false }
     }
 
-    @Published var testState: ConnectionTestState = .idle
-    @Published var testErrorMessage = ""
-    @Published var saved = false
-    @Published var pasteMessage = ""
-    @Published var isLoading = false
+    var testState: ConnectionTestState = .idle
+    var testErrorMessage = ""
+    var saved = false
+    var pasteMessage = ""
+    var isLoading = false
 
-    private var pasteMessageTask: Task<Void, Never>?
+    @ObservationIgnored private var pasteMessageTask: Task<Void, Never>?
 
     private static let domainPattern =
         #"^(localhost|(\d{1,3}\.){3}\d{1,3}|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)(:\d{1,5})?(\/[a-zA-Z0-9\-._~%!$&'()*+,;=:@/]*)?$"#

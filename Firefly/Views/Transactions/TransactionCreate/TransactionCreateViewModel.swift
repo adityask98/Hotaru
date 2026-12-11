@@ -1,32 +1,36 @@
 import Foundation
 
-// class TransactionCreateViewModel: ObservableObject {
-//    @Published var descriptionText: String = ""
-//    @Published var descriptionDebouncedText: String = ""
-//    @Published var transactionsAutocomplete: [AutoTransactionElement] = []
-//    private var fetchTask: Task<Void, Never>?
-// }
-
 @MainActor
-class DescriptionInputViewModel: ObservableObject {
-    @Published var text = ""
-    @Published var debouncedText = ""
-    @Published var transactionsAutocomplete: [AutoTransactionElement] = []
-    @Published var transactionsAutocompleteEmptyQuery: [AutoTransactionElement] = []
-    private var fetchTask: Task<Void, Never>?
+@Observable
+final class DescriptionInputViewModel {
+    /// Mirrors the description field. Each change restarts the debounce; once typing
+    /// pauses, `debouncedText` catches up and the view fetches suggestions.
+    var text = "" {
+        didSet { scheduleDebounce() }
+    }
+
+    private(set) var debouncedText = ""
+    var transactionsAutocomplete: [AutoTransactionElement] = []
+    var transactionsAutocompleteEmptyQuery: [AutoTransactionElement] = []
+
+    @ObservationIgnored private var fetchTask: Task<Void, Never>?
+    @ObservationIgnored private var debounceTask: Task<Void, Never>?
 
     init() {
-        setupTextDebounce()
         Task {
             try? await self.performFetch()
         }
     }
 
-    func setupTextDebounce() {
-        debouncedText = text
-        $text
-            .debounce(for: .seconds(0.75), scheduler: RunLoop.main)
-            .assign(to: &$debouncedText)
+    private func scheduleDebounce() {
+        debounceTask?.cancel()
+        debounceTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.75))
+            guard !Task.isCancelled, let self else { return }
+            if debouncedText != text {
+                debouncedText = text
+            }
+        }
     }
 
     func fetch() {
@@ -37,16 +41,7 @@ class DescriptionInputViewModel: ObservableObject {
         }
 
         fetchTask = Task {
-            do {
-                try await performFetch()
-                if Task.isCancelled {
-                    return
-                }
-            } catch {
-                if Task.isCancelled {
-                    return
-                }
-            }
+            try? await performFetch()
         }
     }
 
@@ -62,14 +57,10 @@ class DescriptionInputViewModel: ObservableObject {
             throw AutocompleteError.common
         }
 
-        do {
-            let decoder = JSONDecoder()
-            let result = try decoder.decode(AutoTransactions.self, from: data)
-
-            if onlyForInit {
-                transactionsAutocompleteEmptyQuery = result
-            }
-            transactionsAutocomplete = result
+        let result = try JSONDecoder().decode(AutoTransactions.self, from: data)
+        if onlyForInit {
+            transactionsAutocompleteEmptyQuery = result
         }
+        transactionsAutocomplete = result
     }
 }

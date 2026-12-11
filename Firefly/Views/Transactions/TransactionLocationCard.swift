@@ -87,8 +87,10 @@ struct TransactionLocationCard: View {
     }
 
     private func openInMaps() {
-        let placemark = MKPlacemark(coordinate: location.coordinate)
-        let item = MKMapItem(placemark: placemark)
+        let item = MKMapItem(
+            location: CLLocation(latitude: location.latitude, longitude: location.longitude),
+            address: nil
+        )
         item.name = placeName ?? "Transaction"
         item.openInMaps()
     }

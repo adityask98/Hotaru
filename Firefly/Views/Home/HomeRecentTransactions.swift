@@ -8,7 +8,7 @@ struct HomeRecentTransactions: View {
 
     /// Same key the tab bar binds to, so "See all" switches to the Transactions tab.
     @AppStorage("tabViewLast") private var selectedTab = 1
-    @EnvironmentObject private var pendingDeleteManager: PendingDeleteManager
+    @Environment(PendingDeleteManager.self) private var pendingDeleteManager
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

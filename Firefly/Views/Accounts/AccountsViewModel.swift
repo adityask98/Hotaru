@@ -8,13 +8,14 @@ enum AccountsModelError: Error {
 }
 
 @MainActor
-class AccountsViewModel: ObservableObject {
-    @Published var accounts: Accounts?
-    @Published var isLoading = false
-    @Published var currentPage = 1
-    @Published var hasMorePages = true
-    @Published var errorMessage: String?
-    private var fetchTask: Task<Void, Never>?
+@Observable
+final class AccountsViewModel {
+    var accounts: Accounts?
+    var isLoading = false
+    var currentPage = 1
+    var hasMorePages = true
+    var errorMessage: String?
+    @ObservationIgnored private var fetchTask: Task<Void, Never>?
 
     func fetchAccounts(loadMore: Bool = false) async {
         // Pull-to-refresh can invoke this concurrently with the initial onAppear

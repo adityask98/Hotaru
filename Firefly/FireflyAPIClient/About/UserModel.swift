@@ -64,10 +64,10 @@ func getUser() async throws -> User {
 }
 
 @MainActor
-final class UserModel: ObservableObject {
-    @Published var user: User?
-    @Published var isLoading = false
-    // @Published var errorMessage: String
+@Observable
+final class UserModel {
+    var user: User?
+    var isLoading = false
 
     func getUser() async throws {
         isLoading = true

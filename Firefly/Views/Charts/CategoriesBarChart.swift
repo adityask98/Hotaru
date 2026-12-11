@@ -90,8 +90,7 @@ struct CategoriesBarChart: View {
                     }
                 }
                 .padding()
-                .background(.regularMaterial)
-                .cornerRadius(10)
+                .background(.regularMaterial, in: .rect(cornerRadius: 10))
                 .transition(
                     .asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.95)),
@@ -104,11 +103,8 @@ struct CategoriesBarChart: View {
         // present the previous period's bars as if they were the new selection
         .opacity(isLoading ? 0.4 : 1)
         .animation(.easeInOut(duration: 0.2), value: isLoading)
-        .onChange(of: selectedCategory) { _, newValue in
-            if newValue != nil {
-                let impactFeedback = UIImpactFeedbackGenerator(style: .light)
-                impactFeedback.impactOccurred()
-            }
+        .sensoryFeedback(.impact(weight: .light), trigger: selectedCategory) { _, newValue in
+            newValue != nil
         }
         .animation(.easeInOut(duration: 0.3), value: selectedCategory)
         .onChange(of: refreshTrigger) { _, _ in

@@ -115,8 +115,7 @@ struct AccountBalanceChart: View {
                         .datePickerStyle(.compact)
                 }
                 .padding()
-                .background(.regularMaterial)
-                .cornerRadius(10)
+                .background(.regularMaterial, in: .rect(cornerRadius: 10))
             }
 
             if isLoading {
@@ -138,11 +137,8 @@ struct AccountBalanceChart: View {
                 selectionRow(at: selectedDate)
             }
         }
-        .onChange(of: selectedDate) { _, newValue in
-            if newValue != nil {
-                let impactFeedback = UIImpactFeedbackGenerator(style: .light)
-                impactFeedback.impactOccurred()
-            }
+        .sensoryFeedback(.impact(weight: .light), trigger: selectedDate) { _, newValue in
+            newValue != nil
         }
         .animation(.easeInOut(duration: 0.3), value: selectedDate)
         .onChange(of: selectedPeriod) { _, _ in
@@ -224,8 +220,7 @@ struct AccountBalanceChart: View {
                 }
             }
             .padding()
-            .background(.regularMaterial)
-            .cornerRadius(10)
+            .background(.regularMaterial, in: .rect(cornerRadius: 10))
             .transition(
                 .asymmetric(
                     insertion: .opacity.combined(with: .scale(scale: 0.95)),

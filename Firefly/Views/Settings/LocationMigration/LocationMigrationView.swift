@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// Scans first and shows what it found; nothing is written until the user confirms.
 struct LocationMigrationView: View {
-    @StateObject private var viewModel = LocationMigrationViewModel()
+    @State private var viewModel = LocationMigrationViewModel()
     @State private var showConfirmation = false
 
     var body: some View {

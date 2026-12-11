@@ -1,33 +1,26 @@
 import Foundation
 
-protocol TransactionsPaginationProtocol: ObservableObject {
-    var transactions: Transactions? { get set }
-    var isLoading: Bool { get set }
-    var currentPage: Int { get set }
-    var hasMorePages: Bool { get set }
-
-    func fetchTransactions(loadMore: Bool) async
-    func resetPagination()
-}
-
 protocol TransactionsAPIProvider {
     func getTransactions(page: Int) async throws -> Transactions
     func getTransactionsFromURL(_ urlString: String) async throws -> Transactions
 }
 
+/// Shared paging state for transaction lists. View models own one and expose its
+/// properties as computed forwards; Observation tracks reads through to here.
 @MainActor
-class TransactionsPaginationManager: ObservableObject {
-    @Published var transactions: Transactions?
+@Observable
+final class TransactionsPaginationManager {
+    var transactions: Transactions?
     /// A page-1 load (initial, refresh, filter change). Screens key their
     /// full-screen spinner / dimming off this, so it excludes load-more.
-    @Published var isLoading = false
+    var isLoading = false
     /// A next-page load, shown only by the spinner row at the bottom of the list.
-    @Published var isLoadingMore = false
-    @Published var currentPage = 1
-    @Published var hasMorePages = true
-    @Published var errorMessage: String?
+    var isLoadingMore = false
+    var currentPage = 1
+    var hasMorePages = true
+    var errorMessage: String?
 
-    private var apiProvider: TransactionsAPIProvider
+    @ObservationIgnored private var apiProvider: TransactionsAPIProvider
 
     init(apiProvider: TransactionsAPIProvider) {
         self.apiProvider = apiProvider

@@ -43,28 +43,31 @@ enum TransactionTypes: String, CaseIterable, Identifiable {
 }
 
 @MainActor
-final class TransactionsViewModel: ObservableObject {
-    @Published var transactions: Transactions?
-    @Published var isLoading = false
-    @Published var hasMorePages = true
-    @Published var errorMessage: String?
-    @Published var startDate: Date = TransactionsViewModel.defaultStartDate
-    @Published var endDate = Date.now
-    @Published var type: TransactionTypes = .all
+@Observable
+final class TransactionsViewModel {
+    var startDate: Date = TransactionsViewModel.defaultStartDate
+    var endDate = Date.now
+    var type: TransactionTypes = .all
 
-    private let paginationManager: TransactionsPaginationManager
+    private let paginationManager = TransactionsPaginationManager(
+        apiProvider: MainTransactionsAPIProvider(startDate: "", endDate: "")
+    )
 
-    init() {
-        paginationManager = TransactionsPaginationManager(
-            apiProvider: MainTransactionsAPIProvider(
-                startDate: "", endDate: ""
-            )
-        )
+    var transactions: Transactions? {
+        get { paginationManager.transactions }
+        set { paginationManager.transactions = newValue }
+    }
 
-        paginationManager.$transactions.assign(to: &$transactions)
-        paginationManager.$isLoading.assign(to: &$isLoading)
-        paginationManager.$hasMorePages.assign(to: &$hasMorePages)
-        paginationManager.$errorMessage.assign(to: &$errorMessage)
+    var isLoading: Bool {
+        paginationManager.isLoading
+    }
+
+    var hasMorePages: Bool {
+        paginationManager.hasMorePages
+    }
+
+    var errorMessage: String? {
+        paginationManager.errorMessage
     }
 
     func fetchTransactions(loadMore: Bool = false) async {
@@ -154,7 +157,6 @@ extension TransactionsViewModel {
         )
 
         viewModel.transactions = mockTransactions
-        viewModel.isLoading = false
 
         return viewModel
     }

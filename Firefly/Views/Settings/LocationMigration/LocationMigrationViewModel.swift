@@ -78,7 +78,8 @@ enum LocationMigrationError: LocalizedError {
 /// Whether the marker is also removed from the notes follows `AppSettings.writeLocationToNotes`:
 /// with it on, the user wants markers kept, so only the native fields are filled in.
 @MainActor
-final class LocationMigrationViewModel: ObservableObject {
+@Observable
+final class LocationMigrationViewModel {
     /// PUT only stores a location from this version on (`JournalUpdateService::updateLocation`).
     /// Earlier servers would accept the request, drop the location, and — with notes cleanup on —
     /// lose it entirely.
@@ -90,20 +91,20 @@ final class LocationMigrationViewModel: ObservableObject {
     /// Guards against a server whose pagination never reports a last page.
     private static let maxPages = 200
 
-    @Published private(set) var serverVersion: String?
-    @Published private(set) var isServerSupported = false
-    @Published private(set) var hasCheckedServer = false
-    @Published private(set) var isScanning = false
-    @Published private(set) var isMigrating = false
-    @Published private(set) var items: [LocationMigrationItem]?
-    @Published private(set) var completedCount = 0
-    @Published private(set) var failures: [(title: String, reason: String)] = []
-    @Published private(set) var hasFinished = false
-    @Published private(set) var errorMessage: String?
+    private(set) var serverVersion: String?
+    private(set) var isServerSupported = false
+    private(set) var hasCheckedServer = false
+    private(set) var isScanning = false
+    private(set) var isMigrating = false
+    private(set) var items: [LocationMigrationItem]?
+    private(set) var completedCount = 0
+    private(set) var failures: [(title: String, reason: String)] = []
+    private(set) var hasFinished = false
+    private(set) var errorMessage: String?
 
     /// Captured at scan time so the plan shown and the plan run can't disagree if the setting is
     /// flipped in between.
-    @Published private(set) var keepsNotes = AppSettings.writeLocationToNotes
+    private(set) var keepsNotes = AppSettings.writeLocationToNotes
 
     // MARK: - Scan
 

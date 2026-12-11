@@ -1,10 +1,8 @@
 import SwiftUI
 
-@MainActor
 struct AccountsView: View {
-    @EnvironmentObject var menuViewModel: MenuViewModel
-    @StateObject private var accounts = AccountsViewModel()
-    @StateObject private var chartStore = ChartOverviewStore()
+    @State private var accounts = AccountsViewModel()
+    @State private var chartStore = ChartOverviewStore()
     @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
     @AppStorage("accountsBalanceChartExpanded") private var balanceChartExpanded = true
     @Namespace private var accountTransition
@@ -86,13 +84,11 @@ struct AccountsView: View {
 
     private var balanceChartSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button(action: {
-                let impactFeedback = UIImpactFeedbackGenerator(style: .light)
-                impactFeedback.impactOccurred()
+            Button {
                 withAnimation {
                     balanceChartExpanded.toggle()
                 }
-            }) {
+            } label: {
                 HStack {
                     Text("Balance over time")
                         .fontSize(15, .bold, design: .rounded)
@@ -109,9 +105,10 @@ struct AccountsView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(PlainButtonStyle())
+            .buttonStyle(.plain)
             .foregroundStyle(.primary)
             .padding(16)
+            .sensoryFeedback(.impact(weight: .light), trigger: balanceChartExpanded)
 
             if balanceChartExpanded {
                 AccountBalanceChart(store: chartStore)

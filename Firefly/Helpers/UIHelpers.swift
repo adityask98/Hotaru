@@ -1,14 +1,14 @@
 import Foundation
 import SwiftUI
 
-func formatAmount(_ amount: String, symbol: String?) -> String {
+nonisolated func formatAmount(_ amount: String, symbol: String?) -> String {
     guard let doubleAmount = Double(amount) else {
         return "Unknown Amount"
     }
     return formatAmount(Decimal(doubleAmount), symbol: symbol)
 }
 
-func formatAmount(_ amount: Decimal, symbol: String?) -> String {
+nonisolated func formatAmount(_ amount: Decimal, symbol: String?) -> String {
     let formatter = NumberFormatter()
     formatter.numberStyle = .currency
     formatter.currencySymbol = symbol ?? "¥"
@@ -19,7 +19,7 @@ func formatAmount(_ amount: Decimal, symbol: String?) -> String {
 /// per-currency by the Firefly API (JPY has 0, most others 2). Without this the
 /// formatter falls back to the *device locale's* currency, which shows e.g.
 /// "¥1,234.00" for yen.
-func formatAmount(_ amount: Decimal, symbol: String?, decimalPlaces: Int?) -> String {
+nonisolated func formatAmount(_ amount: Decimal, symbol: String?, decimalPlaces: Int?) -> String {
     let formatter = NumberFormatter()
     formatter.numberStyle = .currency
     formatter.currencySymbol = symbol ?? "¥"
@@ -30,7 +30,7 @@ func formatAmount(_ amount: Decimal, symbol: String?, decimalPlaces: Int?) -> St
     return formatter.string(from: amount as NSNumber) ?? "Unknown Amount"
 }
 
-func formatAmount(_ amount: Decimal) -> String {
+nonisolated func formatAmount(_ amount: Decimal) -> String {
     let formatter = NumberFormatter()
     formatter.numberStyle = .currency
     return formatter.string(from: amount as NSNumber) ?? "Unknown Amount"
@@ -131,17 +131,18 @@ func convertTypeToDisplay(_ apiType: String) -> String {
     }
 }
 
-/// Allows an action after a delay (in seconds)
-/// Original function - maintains backward compatibility
-func doThisAfter(_ seconds: CGFloat, callback: @escaping () -> Void) {
-    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+/// Runs `callback` on the main actor after a delay (in seconds).
+@MainActor
+func doThisAfter(_ seconds: Double, callback: @escaping @MainActor () -> Void) {
+    Task {
+        try? await Task.sleep(for: .seconds(seconds))
         callback()
     }
 }
 
-/// Async overload - different return type and async keyword makes it distinct
-func doThisAfter(_ seconds: CGFloat, callback: @escaping () async -> Void) async {
-    try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+/// Async overload: suspends for the delay, then awaits `callback`.
+func doThisAfter(_ seconds: Double, callback: @escaping () async -> Void) async {
+    try? await Task.sleep(for: .seconds(seconds))
     await callback()
 }
 

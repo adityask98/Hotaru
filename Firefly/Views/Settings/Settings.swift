@@ -21,8 +21,9 @@ private struct SettingsLabel: View {
 }
 
 struct Settings: View {
-    @StateObject private var settings = SettingsViewModel()
+    @State private var settings = SettingsViewModel()
     @State private var showTokenSheet = false
+    @AppStorage(UserDefaultKeys.webviewsInline) private var webviewsInline = false
     @AppStorage(UserDefaultKeys.undoTimeoutSeconds) private var undoTimeoutSeconds =
         PendingDeleteManager.defaultTimeoutSeconds
     @AppStorage(UserDefaultKeys.paginationEnabled) private var paginationEnabled = true
@@ -61,7 +62,7 @@ struct Settings: View {
                 }
 
                 Section {
-                    Toggle(isOn: $settings.webviewsInline) {
+                    Toggle(isOn: $webviewsInline) {
                         SettingsLabel(title: "Open Webviews inline", systemImage: "safari.fill", color: .blue)
                     }
                     Toggle(isOn: $paginationEnabled) {
@@ -173,20 +174,10 @@ struct Settings: View {
                     .presentationDetents([.medium, .large])
                     .ignoresSafeArea()
             }
-            .alert(
-                "Couldn't export transactions",
-                isPresented: Binding(
-                    get: { settings.exportErrorMessage != nil },
-                    set: {
-                        if !$0 {
-                            settings.exportErrorMessage = nil
-                        }
-                    }
-                )
-            ) {
+            .alert("Couldn't export transactions", item: $settings.exportErrorMessage) { _ in
                 Button("OK", role: .cancel) {}
-            } message: {
-                Text(settings.exportErrorMessage ?? "")
+            } message: { message in
+                Text(message)
             }
         }
         .transactionNavigationScope()

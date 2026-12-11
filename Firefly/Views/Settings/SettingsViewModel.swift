@@ -11,19 +11,11 @@ struct ExportedFile: Identifiable {
 }
 
 @MainActor
-class SettingsViewModel: ObservableObject {
-    @AppStorage(UserDefaultKeys.webviewsInline) var webviewsInline = false
-
-    @Published var isExportingTransactions = false
-    @Published var exportedTransactions: ExportedFile?
-    @Published var exportErrorMessage: String?
-
-    // MARK: - Settings Management
-
-    /// Toggle webview settings - automatically persists to UserDefaults via @AppStorage
-    func toggleWebviewSettings() {
-        webviewsInline.toggle()
-    }
+@Observable
+final class SettingsViewModel {
+    var isExportingTransactions = false
+    var exportedTransactions: ExportedFile?
+    var exportErrorMessage: String?
 
     // MARK: - Export
 
