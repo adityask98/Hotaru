@@ -189,7 +189,9 @@ struct AccountItem: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            WebviewButton(url: WebviewPaths.account(account.id!))
+            if let accountID = account.id {
+                WebviewButton(url: WebviewPaths.account(accountID))
+            }
         }
     }
 

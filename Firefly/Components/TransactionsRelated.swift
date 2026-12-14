@@ -63,7 +63,7 @@ private struct TransactionDestination: ViewModifier {
 /// Enables `TransactionsRow`'s swipe actions in non-`List` stacks, when the
 /// "Swipe actions" setting is on.
 private struct TransactionSwipeActionsContainer: ViewModifier {
-    @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var swipeActionsEnabled = false
+    @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var swipeActionsEnabled = true
 
     func body(content: Content) -> some View {
         if swipeActionsEnabled {
@@ -312,9 +312,8 @@ struct TransactionsRow: View {
 
     @State private var editSheetShown = false
     @State private var cloneSheetShown = false
-    @State private var deleteAlertShown = false
     @State private var cloneLoading = false
-    @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var swipeActionsEnabled = false
+    @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var swipeActionsEnabled = true
 
     @Environment(\.transactionZoomNamespace) private var zoomNamespace
     /// Per-row zoom source — see `TransactionRoute`.
@@ -455,9 +454,10 @@ struct TransactionsRow: View {
                 }
             }
 
-            if showContextDeleteAction {
-                Button("Delete", systemImage: "trash.fill", role: .destructive) {
-                    deleteAlertShown = true
+            // Same as the swipe action: no confirmation, the undo bar covers mistakes
+            if showContextDeleteAction, let id = transaction.id {
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    pendingDeleteManager.scheduleDelete(id: id, title: transaction.transactionTitle)
                 }
             }
 
@@ -491,17 +491,6 @@ struct TransactionsRow: View {
                 TransactionCreate(initialTransaction: transaction)
             }
         )
-        .alert(
-            "Are you sure you want to delete the transaction \(transaction.transactionTitle)?",
-            isPresented: $deleteAlertShown
-        ) {
-            Button("Delete", role: .destructive) {
-                guard let id = transaction.id else { return }
-                pendingDeleteManager.scheduleDelete(
-                    id: id, title: transaction.transactionTitle
-                )
-            }
-        }
     }
 
     /// Clone and save transaction directly

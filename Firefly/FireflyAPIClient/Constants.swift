@@ -16,9 +16,9 @@ enum UserDefaultKeys {
     static let amountHidden = "amountHidden"
     /// Tab bar shrinks while scrolling down (iOS 26). Defaults to on.
     static let minimizeTabBarOnScroll = "MinimizeTabBarOnScroll"
-    /// Tab bar shows icons only. Defaults to on.
+    /// Tab bar shows icons only. Defaults to off.
     static let hideTabTitles = "HideTabTitles"
-    /// Swipe-to-edit/delete on transaction rows (iOS 27+). Defaults to off.
+    /// Swipe-to-edit/delete on transaction rows. Defaults to on.
     static let transactionRowSwipeActions = "TransactionRowSwipeActions"
 }
 

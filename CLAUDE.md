@@ -13,6 +13,12 @@ Always check it when adding or changing anything that touches the API — reques
 field names, endpoints, enums (transaction types, etc.) should be verified against this spec rather
 than guessed.
 
+## Editing code
+
+Make all code changes with the Edit and Write tools only. Do not edit source files through shell
+commands or scripts (`python`, `sed`, `perl`, heredocs / `cat >`, etc.) — that includes
+`project.pbxproj`; use Edit on it directly when a new file needs registering.
+
 ## Build, lint, format
 
 There is no test target/scheme — `xcodebuild -list` shows only `Firefly` and the `AlertToast` SPM
