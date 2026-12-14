@@ -7,10 +7,38 @@ enum AccountsModelError: Error {
     case invalidData
 }
 
+/// One currency's net worth: everything counted towards it, assets minus what's owed.
+struct NetWorthTotal: Identifiable {
+    var id: String {
+        currencyCode
+    }
+
+    let currencyCode: String
+    let symbol: String?
+    let decimalPlaces: Int?
+    let amount: Decimal
+}
+
+extension AccountsDatum {
+    /// The current balance as a number, or `nil` when the API didn't send a parseable one.
+    var balance: Decimal? {
+        attributes?.currentBalance.flatMap { Decimal(string: $0) }
+    }
+
+    /// Counted towards net worth: active, and not opted out in Firefly III.
+    var countsTowardsNetWorth: Bool {
+        attributes?.active != false && attributes?.includeNetWorth != false
+    }
+}
+
 @MainActor
 @Observable
 final class AccountsViewModel {
+    /// Asset accounts, paged.
     var accounts: Accounts?
+    /// Loans, debts and mortgages. Loaded alongside the first page of assets; a failure
+    /// here leaves the list empty rather than failing the whole tab.
+    var liabilities: [AccountsDatum] = []
     var isLoading = false
     var currentPage = 1
     var hasMorePages = true
@@ -52,7 +80,11 @@ final class AccountsViewModel {
                     accounts?.meta = newAccounts.meta
                 }
             } else {
-                accounts = try await getAccounts(page: 1)
+                // The tab never pages, and net worth needs every account, so ask for plenty
+                async let assets = getAccounts(limit: 100, page: 1)
+                async let owed = try? getAccounts(limit: 100, page: 1, type: "liabilities")
+                accounts = try await assets
+                liabilities = await owed?.data ?? []
             }
 
             if accounts?.meta?.pagination?.currentPage
@@ -70,6 +102,31 @@ final class AccountsViewModel {
         if !loadMore {
             isLoading = false
         }
+    }
+
+    /// Net worth per currency across loaded assets and liabilities. Liabilities carry a
+    /// negative balance in Firefly III, so a plain sum subtracts what's owed.
+    var netWorth: [NetWorthTotal] {
+        let counted = (accounts?.data ?? []) + liabilities
+        var totals: [String: NetWorthTotal] = [:]
+        var order: [String] = []
+        for account in counted where account.countsTowardsNetWorth {
+            guard let balance = account.balance else { continue }
+            let code = account.attributes?.currencyCode ?? ""
+            if let existing = totals[code] {
+                totals[code] = NetWorthTotal(
+                    currencyCode: code, symbol: existing.symbol,
+                    decimalPlaces: existing.decimalPlaces, amount: existing.amount + balance
+                )
+            } else {
+                order.append(code)
+                totals[code] = NetWorthTotal(
+                    currencyCode: code, symbol: account.attributes?.currencySymbol,
+                    decimalPlaces: account.attributes?.currencyDecimalPlaces, amount: balance
+                )
+            }
+        }
+        return order.compactMap { totals[$0] }
     }
 
     func getAccounts(

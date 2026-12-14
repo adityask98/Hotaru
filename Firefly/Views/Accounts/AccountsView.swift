@@ -8,10 +8,14 @@ struct AccountsView: View {
     @AppStorage("accountsBalanceChartExpanded") private var balanceChartExpanded = true
     @Namespace private var accountTransition
 
+    private var assets: [AccountsDatum] {
+        accounts.accounts?.data ?? []
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 16) {
                     // Only before the first load; pull-to-refresh keeps the grid on screen
                     if accounts.isLoading, accounts.accounts == nil {
                         LoadingSpinner()
@@ -20,36 +24,39 @@ struct AccountsView: View {
                             Task { await accounts.fetchAccounts() }
                         }
                         .padding(.top, 80)
-                    } else if accounts.accounts?.data?.isEmpty == true {
+                    } else if assets.isEmpty, accounts.liabilities.isEmpty {
                         EmptyStateView(icon: "creditcard", message: "No accounts found")
                     } else {
-                        // Cards fill their column, so the grid's outer edges line up
-                        // with the balance chart card below
-                        LazyVGrid(
-                            columns: [
-                                GridItem(.flexible(), spacing: 12),
-                                GridItem(.flexible(), spacing: 12),
-                            ], spacing: 12
-                        ) {
-                            ForEach(accounts.accounts?.data ?? [], id: \.id) { accountData in
-                                AccountItem(account: accountData, namespace: accountTransition)
-                            }
+                        NetWorthHeader(totals: accounts.netWorth)
+
+                        // Headings only when there's more than one group to tell apart
+                        let showGroupTitles = !accounts.liabilities.isEmpty
+                        accountGrid(
+                            title: showGroupTitles ? "Assets" : nil,
+                            accounts: assets
+                        )
+                        if showGroupTitles {
+                            accountGrid(title: "Liabilities", accounts: accounts.liabilities)
                         }
-                        .padding(.horizontal)
-                        .padding(.top, 8)
 
                         balanceChartSection
-                            .padding(.horizontal)
-
-                        // Buffer so the chart's scrub-selection card (which appears
-                        // below the chart) has room to scroll into view — the user's
-                        // finger is locked to the chart's drag gesture while scrubbing,
-                        // so they can't scroll to reveal it after the fact.
-                        Color.clear.frame(height: 200)
                     }
                 }
+                .padding(.horizontal)
+                .padding(.top, 8)
             }
+            // Room for the chart's scrub-selection card, which appears below the chart:
+            // while scrubbing, the finger is locked to the chart's drag gesture, so the
+            // card has to be reachable without scrolling. Also clears the add button.
+            .contentMargins(.bottom, 160, for: .scrollContent)
             .groupedPageBackground()
+            // On the root screen rather than the stack, so it doesn't follow pushed
+            // screens such as an account's detail
+            .overlay(alignment: .bottomTrailing) {
+                FloatingButton(action: {
+                    menuViewModel.openTransactionSheet()
+                })
+            }
             .navigationTitle(Text("Accounts"))
             .transactionNavigationDestination()
             .toolbar {
@@ -73,15 +80,31 @@ struct AccountsView: View {
             }
         }
         .transactionNavigationScope()
-        .overlay(alignment: .bottomTrailing) {
-            FloatingButton(action: {
-                menuViewModel.openTransactionSheet()
-            })
-        }
         .onAppear {
             if accounts.accounts == nil {
                 Task {
                     await accounts.fetchAccounts()
+                }
+            }
+        }
+    }
+
+    /// Cards fill their column, so the grid's outer edges line up with the cards around it.
+    private func accountGrid(title: LocalizedStringKey?, accounts: [AccountsDatum]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let title {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 160), spacing: 12)],
+                spacing: 12
+            ) {
+                ForEach(accounts, id: \.id) { accountData in
+                    AccountItem(account: accountData, namespace: accountTransition)
                 }
             }
         }
@@ -156,25 +179,24 @@ struct AccountItem: View {
                         .foregroundStyle(.tertiary)
                 }
 
-                Text(
-                    formatAmount(
-                        account.attributes?.currentBalance,
-                        symbol: account.attributes?.currencySymbol
-                    )
-                )
-                .font(.title2)
-                .fontWeight(.semibold)
-                .monospacedDigit()
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-                .redacted(reason: amountHidden ? .placeholder : [])
-                .contentTransition(.numericText())
-                .animation(.default, value: account.attributes?.currentBalance)
-
-                Text("As of \(formatDate(account.attributes?.currentBalanceDate))")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                Text(balanceText)
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.5)
                     .lineLimit(1)
+                    .redacted(reason: amountHidden ? .placeholder : [])
+                    .contentTransition(.numericText())
+                    .animation(.default, value: account.attributes?.currentBalance)
+
+                // Balances are always current, so no "As of" date; a liability says what
+                // kind it is instead
+                if let kind = account.attributes?.liabilityType, !kind.isEmpty {
+                    Text(kind.capitalized)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             .padding(14)
             .frame(width: fixedWidth, alignment: .leading)
@@ -195,15 +217,40 @@ struct AccountItem: View {
         }
     }
 
-    private func formatAmount(_ amountString: String?, symbol: String?) -> String {
-        guard let amountString = amountString,
-              let amount = Double(amountString) else {
-            return "Unknown Amount"
+    private var balanceText: String {
+        guard let balance = account.balance else { return "—" }
+        return formatAmount(
+            balance,
+            symbol: account.attributes?.currencySymbol,
+            decimalPlaces: account.attributes?.currencyDecimalPlaces
+        )
+    }
+}
+
+/// Net worth across every account that counts towards it, one line per currency.
+struct NetWorthHeader: View {
+    let totals: [NetWorthTotal]
+    @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Net Worth")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            ForEach(totals) { total in
+                Text(formatAmount(total.amount, symbol: total.symbol, decimalPlaces: total.decimalPlaces))
+                    .font(.largeTitle.weight(.bold))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .redacted(reason: amountHidden ? .placeholder : [])
+                    .contentTransition(.numericText())
+                    .animation(.default, value: total.amount)
+            }
         }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencySymbol = symbol ?? "¥"
-        return formatter.string(from: NSNumber(value: amount)) ?? "Unknown Amount"
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 
