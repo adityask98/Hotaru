@@ -50,6 +50,12 @@ struct TransactionsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .groupedPageBackground()
+            // On the root screen rather than the stack, so it doesn't follow pushed screens
+            .overlay(alignment: .bottomTrailing) {
+                FloatingButton(action: {
+                    addSheetShown = true
+                })
+            }
             .onAppear {
                 if transactions.transactions == nil {
                     Task {
@@ -93,11 +99,6 @@ struct TransactionsView: View {
             }
         }
         .transactionNavigationScope()
-        .overlay(alignment: .bottomTrailing) {
-            FloatingButton(action: {
-                addSheetShown = true
-            })
-        }
         .sheet(isPresented: $filterShown) {
             TransactionsFilterSheet(
                 start: transactions.startDate,

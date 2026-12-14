@@ -20,6 +20,10 @@ extension EnvironmentValues {
     /// are then signed from that account's side, so a transfer out of it reads as money
     /// leaving, and rows leave out the account name the whole screen is about.
     @Entry var transactionListAccountID: String?
+
+    /// Set on a list of one category's transactions (`CategoryDetailView`), so rows don't
+    /// repeat the category the whole screen is about.
+    @Entry var transactionListHidesCategory = false
 }
 
 extension TransactionsDatum {
@@ -342,6 +346,7 @@ struct TransactionsRow: View {
 
     @Environment(\.transactionZoomNamespace) private var zoomNamespace
     @Environment(\.transactionListAccountID) private var listAccountID
+    @Environment(\.transactionListHidesCategory) private var hidesCategory
     /// Per-row zoom source — see `TransactionRoute`.
     @State private var zoomSourceID = UUID().uuidString
 
@@ -375,7 +380,7 @@ struct TransactionsRow: View {
             return String(localized: "Split · \(count) parts")
         }
         var parts: [String] = []
-        if let category = first?.categoryName, !category.isEmpty {
+        if !hidesCategory, let category = first?.categoryName, !category.isEmpty {
             parts.append(category)
         }
         if let listAccountID {

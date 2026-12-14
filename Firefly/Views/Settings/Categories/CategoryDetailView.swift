@@ -11,11 +11,17 @@ struct CategoryDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack {
-                HStack {
-                    Text("Recent Transactions").fontWeight(.bold).font(.title2)
-                    Spacer()
-                }.padding()
+            VStack(alignment: .leading, spacing: 8) {
+                if let attributes = category?.attributes {
+                    CategoryPeriodSummary(attributes: attributes)
+                        .padding(.horizontal)
+                        .padding(.top, 8)
+                }
+
+                Text("Transactions")
+                    .font(.title2.weight(.bold))
+                    .padding(.horizontal)
+                    .padding(.top, 16)
 
                 if viewModel.transactionsIsLoading && viewModel.transactions?.data?.isEmpty != false {
                     LoadingSpinner()
@@ -34,10 +40,15 @@ struct CategoryDetailView: View {
                             }
                         }
                     )
+                    .environment(\.transactionListHidesCategory, true)
                 }
             }
         }
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .groupedPageBackground()
+        .refreshable {
+            await viewModel.fetchTransactions()
+        }
         .onAppear {
             Task {
                 if viewModel.transactions == nil {
@@ -61,7 +72,7 @@ struct CategoryDetailView: View {
             Task { await viewModel.fetchTransactions() }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .navigationTitle(category?.attributes?.name ?? "Unknown Category")
+        .navigationTitle(category?.attributes?.name ?? String(localized: "Category"))
         .toolbar {
             ToolbarOverflowMenu {
                 if let categoryID = category?.id {
@@ -70,6 +81,50 @@ struct CategoryDetailView: View {
             }
         }
         .toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
+    }
+}
+
+/// This month's spending and earnings for one category, like the Accounts balance card.
+private struct CategoryPeriodSummary: View {
+    let attributes: CategoriesAttributes
+
+    var body: some View {
+        let spent = attributes.spentTotal
+        let earned = attributes.earnedTotal
+
+        VStack(alignment: .leading, spacing: 4) {
+            Text(formatDateRange(currentMonthFirstDate(), currentMonthLastDate()))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            // The figure that matters most is the headline; a category with both
+            // spending and earnings (refunds, say) lists the other beneath it
+            let primary = spent.amount != 0 || earned.amount == 0 ? spent : earned
+            Text(formatAmount(abs(primary.amount), symbol: primary.symbol, decimalPlaces: primary.decimalPlaces))
+                .font(.largeTitle.weight(.bold))
+                .monospacedDigit()
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .foregroundStyle(primary.amount > 0 ? Color.green : Color.primary)
+            Text(primary.amount > 0 ? "Earned" : "Spent")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            if spent.amount != 0, earned.amount != 0 {
+                Divider()
+                    .padding(.vertical, 8)
+                LabeledContent("Earned") {
+                    Text(earned.text)
+                        .monospacedDigit()
+                        .foregroundStyle(.green)
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding(CardStyle.padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBackground()
+        .accessibilityElement(children: .combine)
     }
 }
 

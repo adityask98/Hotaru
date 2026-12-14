@@ -28,10 +28,17 @@ struct TransactionDetail: View {
         displayMode: .hud, type: .error(Color.red)
     )
     @State private var showToast = false
+    /// The large in-page title has scrolled under the bar, so the bar shows it instead.
+    @State private var showsBarTitle = false
 
     /// The loaded transaction, if any — gates the actions that need one.
     private var loadedTransaction: TransactionsDatum? {
         viewModel.transaction?.data
+    }
+
+    /// The description, which is what people know a transaction by.
+    private var title: String {
+        loadedTransaction.map(transactionMainTitle) ?? String(localized: "Transaction")
     }
 
     var body: some View {
@@ -40,10 +47,7 @@ struct TransactionDetail: View {
                 if viewModel.isLoading {
                     LoadingSpinner()
                 } else if let transaction = loadedTransaction {
-                    TransactionBodyView(
-                        transaction: transaction,
-                        onDelete: { deleteTransaction(transaction) }
-                    )
+                    TransactionBodyView(transaction: transaction)
                 } else if let message = viewModel.errorMessage {
                     ErrorStateView(message: message) {
                         Task { await viewModel.fetchTransaction() }
@@ -51,7 +55,15 @@ struct TransactionDetail: View {
                 }
             }
         }
-        .scrollIndicators(.hidden)
+        // Keeps the last section clear of the tab bar
+        .contentMargins(.bottom, 32, for: .scrollContent)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > 150
+        } action: { _, isPastHeader in
+            withAnimation(.easeInOut(duration: 0.2)) {
+                showsBarTitle = isPastHeader
+            }
+        }
         .task {
             await viewModel.fetchTransaction()
         }
@@ -59,6 +71,15 @@ struct TransactionDetail: View {
             await viewModel.refreshTransaction()
         }
         .toolbar {
+            // Like Fitness's session screen: the page opens with its own large title, and the
+            // bar only takes it over once that has scrolled away
+            ToolbarItem(placement: .principal) {
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .opacity(showsBarTitle ? 1 : 0)
+                    .accessibilityHidden(!showsBarTitle)
+            }
             // Edit is the primary action, so it stays in the bar
             ToolbarItem(placement: .topBarPinnedTrailing) {
                 Button("Edit", systemImage: "pencil") {
@@ -108,9 +129,8 @@ struct TransactionDetail: View {
         .toast(isPresenting: $showToast, tapToDismiss: false) {
             toastParams
         }
-        .padding(.horizontal, 15)
         .groupedPageBackground()
-        .navigationTitle("Transaction Details")
+        .navigationTitle(title)
         .toolbarTitleDisplayMode(.inline)
     }
 
@@ -177,441 +197,472 @@ struct TransactionDetail: View {
     }
 }
 
+// MARK: - Body
+
+/// The detail screen's content, modelled on Apple Fitness's session screen: a large header
+/// glowing in the transaction type's colour, a grid of coloured details, then tables and
+/// sections under bold headings. Delete lives in the toolbar's overflow menu.
 struct TransactionBodyView: View {
     /// A plain `let` so a refresh in the parent re-renders this view with the new data.
     let transaction: TransactionsDatum
-    let onDelete: () -> Void
 
-    @State private var opacity = 0.1
+    private var first: TransactionsTransaction? {
+        transaction.attributes?.transactions?.first
+    }
 
     var body: some View {
-        Group {
-            TransactionDetailHeader(data: transaction)
-            TransactionDetailSectionHeader(title: "Details")
+        VStack(alignment: .leading, spacing: 28) {
+            TransactionHero(transaction: transaction)
 
-            TransactionInfoCard(transaction: transaction)
+            VStack(alignment: .leading, spacing: 10) {
+                DetailSectionTitle(title: "Details")
+                TransactionMetricsCard(transaction: transaction)
+            }
 
-            // Split transactions if any
-            if transaction.isSplitTransaction {
-                if let transactions = transaction.attributes?.transactions {
-                    ForEach(
-                        Array(transactions.enumerated()), id: \.element.transactionJournalID
-                    ) { index, splitTransaction in
-                        TransactionDetailSectionHeader(
-                            title: splitTransaction.description ?? "Unknown",
-                            subTitle: "Split Transaction #\(index + 1)"
-                        )
-
-                        SplitTransactionCard(transaction: splitTransaction)
-                    }
+            if transaction.isSplitTransaction, let splits = transaction.attributes?.transactions {
+                VStack(alignment: .leading, spacing: 10) {
+                    DetailSectionTitle(title: "Splits")
+                    SplitsTable(splits: splits)
                 }
             }
-            if let tags = transaction.attributes?.transactions?.first?.tags, !tags.isEmpty {
-                TransactionDetailSectionHeader(title: "Tags")
-                    .padding(.bottom, -10)
 
-                TagsCard(tags: tags)
+            if let tags = first?.tags, !tags.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    DetailSectionTitle(title: "Tags")
+                    TagsCard(tags: tags)
+                }
             }
 
             // Strip the location marker: it's Hotaru's own bookkeeping, not something the user wrote.
             // A transaction whose notes are *only* a marker has no notes to show at all.
-            if let notes = TransactionLocation.strip(
-                from: transaction.attributes?.transactions?.first?.notes
-            ) {
-                TransactionDetailSectionHeader(title: "Notes")
-
-                NotesCard(notes: notes)
+            if let notes = TransactionLocation.strip(from: first?.notes) {
+                VStack(alignment: .leading, spacing: 10) {
+                    DetailSectionTitle(title: "Notes")
+                    NotesCard(notes: notes)
+                }
             }
 
-            if let location = TransactionLocation.resolve(
-                for: transaction.attributes?.transactions?.first
-            ) {
-                TransactionDetailSectionHeader(title: "Location")
-
-                TransactionLocationCard(location: location)
+            if let location = TransactionLocation.resolve(for: first) {
+                VStack(alignment: .leading, spacing: 10) {
+                    DetailSectionTitle(title: "Location")
+                    TransactionLocationCard(location: location)
+                }
             }
 
-            VStack {
-                PrimaryButton(
-                    icon: "trash.fill",
-                    label: "Delete Transaction",
-                    color: Color.red,
-                    fullWidth: true,
-                    action: { onDelete() }
-                ).padding(.vertical, 8)
-            }
-
-            TransactionDetailMoreInfo(
-                transactionID: transaction.id, transaction: transaction
-            )
+            TransactionMoreInfo(transaction: transaction)
         }
-        .opacity(opacity)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                opacity = 1.0
+        .padding(.horizontal)
+    }
+}
+
+// MARK: - Header
+
+/// Where the money moved, the description as a large title, the amount in the type's colour,
+/// when, and a row of small facts — Fitness's place, workout name, distance, date and weather.
+private struct TransactionHero: View {
+    let transaction: TransactionsDatum
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var first: TransactionsTransaction? {
+        transaction.attributes?.transactions?.first
+    }
+
+    private var type: String {
+        first?.type ?? "unknown"
+    }
+
+    private var typeColor: Color {
+        transactionTypeColor(type: type).readable(in: colorScheme)
+    }
+
+    /// The account the money went through: Fitness's location line.
+    private var accountLine: String? {
+        let source = first?.sourceName
+        let destination = first?.destinationName
+        switch type {
+        case "withdrawal": return source
+        case "deposit": return destination
+        default:
+            guard let source, let destination else { return source ?? destination }
+            return "\(source) → \(destination)"
+        }
+    }
+
+    /// The day; the time is in the facts row below.
+    private var dateLine: String {
+        transaction.date?.formatted(.dateTime.weekday(.wide).day().month(.wide).year()) ?? ""
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let accountLine {
+                Label(accountLine, systemImage: "creditcard.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Text(transactionMainTitle(transaction))
+                .font(.largeTitle.weight(.bold))
+                .lineLimit(3)
+                .minimumScaleFactor(0.7)
+
+            HeroAmount(transaction: transaction, color: typeColor)
+
+            if !dateLine.isEmpty {
+                Text(dateLine)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            HeroFacts(transaction: transaction, typeColor: typeColor)
+                .padding(.top, 12)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 12)
+        // Fitness puts the route map behind its header; a glow in the type's colour plays that
+        // part here. Drawn past the top so it reaches under the navigation bar.
+        .background(alignment: .bottom) {
+            LinearGradient(
+                colors: [transactionTypeColor(type: type).opacity(0.35), .clear],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 520)
+            .padding(.horizontal, -16)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The amount in large rounded figures with a smaller sign and currency symbol, the way
+/// Fitness sets "2.14" large and "KM" small.
+private struct HeroAmount: View {
+    let transaction: TransactionsDatum
+    let color: Color
+
+    private var first: TransactionsTransaction? {
+        transaction.attributes?.transactions?.first
+    }
+
+    var body: some View {
+        let total = calculateTransactionTotalAmount(transaction)
+        let signed = transaction.signedTotal(from: nil)
+        let sign = (signed ?? 0) < 0 ? "−" : (signed ?? 0) > 0 ? "+" : ""
+        let places = first?.currencyDecimalPlaces ?? 2
+        let number = total.formatted(.number.precision(.fractionLength(places)))
+        let prefix = Text(sign + (first?.currencySymbol ?? ""))
+            .font(.system(.title, design: .rounded).weight(.bold))
+
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(prefix)\(Text(number).font(.system(.largeTitle, design: .rounded).weight(.bold)))")
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText())
+
+            if let foreignAmount = first?.foreignAmount.flatMap({ Decimal(string: $0) }),
+               let foreignSymbol = first?.foreignCurrencySymbol {
+                Text(
+                    "≈ \(formatAmount(foreignAmount, symbol: foreignSymbol, decimalPlaces: first?.foreignCurrencyDecimalPlaces))"
+                )
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
             }
         }
     }
 }
+
+/// A row of small icon-and-value facts with captions, like Fitness's weather row.
+private struct HeroFacts: View {
+    let transaction: TransactionsDatum
+    let typeColor: Color
+
+    private var first: TransactionsTransaction? {
+        transaction.attributes?.transactions?.first
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 24) {
+            fact(
+                value: (first?.type ?? "unknown").capitalized,
+                caption: "Type",
+                systemImage: transactionTypeSymbol(first?.type ?? "unknown"),
+                tint: typeColor
+            )
+            if let date = transaction.date {
+                fact(
+                    value: date.formatted(date: .omitted, time: .shortened),
+                    caption: "Time",
+                    systemImage: "clock.fill"
+                )
+            }
+            if transaction.isSplitTransaction {
+                fact(
+                    value: "\(transaction.attributes?.transactions?.count ?? 0)",
+                    caption: "Parts",
+                    systemImage: "arrow.triangle.branch"
+                )
+            }
+            if first?.reconciled == true {
+                fact(
+                    value: String(localized: "Yes"),
+                    caption: "Reconciled",
+                    systemImage: "checkmark.seal.fill"
+                )
+            }
+        }
+    }
+
+    private func fact(
+        value: String,
+        caption: LocalizedStringKey,
+        systemImage: String,
+        tint: Color? = nil
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label {
+                Text(value)
+                    .lineLimit(1)
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(tint ?? .secondary)
+            }
+            .font(.subheadline.weight(.semibold))
+            .labelStyle(.titleAndIcon)
+
+            Text(caption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Sections
+
+/// Bold section heading above a card, as Fitness heads "Workout Details" and "Splits".
+private struct DetailSectionTitle: View {
+    let title: LocalizedStringKey
+
+    var body: some View {
+        Text(title)
+            .font(.title3.weight(.bold))
+            .padding(.horizontal, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One figure in the details grid: a plain label above a value in its own colour.
+private struct MetricTile: View {
+    let title: String
+    let value: String
+    let color: Color
+    var caption: String?
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.subheadline)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(.title3, design: .rounded).weight(.semibold))
+                .foregroundStyle(color.readable(in: colorScheme))
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+            if let caption {
+                Text(caption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Where the money moved and how it's filed, as a two-column grid of coloured figures —
+/// Fitness's "Workout Details" card. Empty fields are left out.
+private struct TransactionMetricsCard: View {
+    let transaction: TransactionsDatum
+
+    @AppStorage(UserDefaultKeys.showSourceBalanceAfter) private var showSourceBalanceAfter = false
+    @AppStorage(UserDefaultKeys.showDestinationBalanceAfter) private var showDestinationBalanceAfter = false
+
+    private var first: TransactionsTransaction? {
+        transaction.attributes?.transactions?.first
+    }
+
+    private struct Metric: Identifiable {
+        let id: String
+        let title: String
+        let value: String
+        let color: Color
+    }
+
+    private var metrics: [Metric] {
+        var result: [Metric] = []
+        func add(_ id: String, _ title: String, _ value: String?, _ color: Color) {
+            guard let value, !value.isEmpty else { return }
+            result.append(Metric(id: id, title: title, value: value, color: color))
+        }
+        func money(_ raw: String?) -> String? {
+            raw.flatMap { Decimal(string: $0) }.map {
+                formatAmount($0, symbol: first?.currencySymbol, decimalPlaces: first?.currencyDecimalPlaces)
+            }
+        }
+
+        add("from", String(localized: "From"), first?.sourceName, .orange)
+        add("to", String(localized: "To"), first?.destinationName, .cyan)
+        // A split's category, budget and bill are per part, in the Splits table instead
+        if !transaction.isSplitTransaction {
+            add("category", String(localized: "Category"), first?.categoryName, .yellow)
+            add("budget", String(localized: "Budget"), first?.budgetName, .pink)
+            add("bill", String(localized: "Bill"), first?.billName, .mint)
+        }
+        if showSourceBalanceAfter, let name = first?.sourceName {
+            add("sourceAfter", String(localized: "\(name) After"), money(first?.sourceBalanceAfter), .green)
+        }
+        if showDestinationBalanceAfter, let name = first?.destinationName {
+            add("destinationAfter", String(localized: "\(name) After"), money(first?.destinationBalanceAfter), .blue)
+        }
+        return result
+    }
+
+    var body: some View {
+        LazyVGrid(
+            columns: [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), alignment: .top)],
+            alignment: .leading,
+            spacing: 18
+        ) {
+            ForEach(metrics) { metric in
+                MetricTile(title: metric.title, value: metric.value, color: metric.color)
+            }
+        }
+        .padding(CardStyle.padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBackground()
+    }
+}
+
+/// A split transaction's parts as a table with coloured columns, like Fitness's splits.
+private struct SplitsTable: View {
+    let splits: [TransactionsTransaction]
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
+            GridRow {
+                Text("")
+                Text("Description")
+                Text("Category")
+                Text("Amount")
+                    .gridColumnAlignment(.trailing)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+            ForEach(Array(splits.enumerated()), id: \.element.transactionJournalID) { index, split in
+                GridRow {
+                    Text("\(index + 1)")
+                        .foregroundStyle(.secondary)
+                    Text(split.description ?? String(localized: "Unknown"))
+                        .lineLimit(2)
+                    Text(split.categoryName ?? "—")
+                        .foregroundStyle(Color.yellow.readable(in: colorScheme))
+                        .lineLimit(1)
+                    Text(formatAmount(
+                        Decimal(string: split.amount ?? "") ?? 0,
+                        symbol: split.currencySymbol,
+                        decimalPlaces: split.currencyDecimalPlaces
+                    ))
+                    .monospacedDigit()
+                    .foregroundStyle(transactionTypeColor(type: split.type ?? "unknown").readable(in: colorScheme))
+                }
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            }
+        }
+        .padding(CardStyle.padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBackground()
+    }
+}
+
+/// IDs and bookkeeping most people never need, collapsed by default.
+private struct TransactionMoreInfo: View {
+    let transaction: TransactionsDatum
+    @State private var isExpanded = false
+
+    private var first: TransactionsTransaction? {
+        transaction.attributes?.transactions?.first
+    }
+
+    var body: some View {
+        DisclosureGroup("More Info", isExpanded: $isExpanded) {
+            VStack(spacing: 0) {
+                infoRow("Transaction ID", transaction.id)
+                infoRow("Journal ID", first?.transactionJournalID)
+                infoRow("Internal Reference", first?.internalReference)
+                infoRow("External ID", first?.externalID)
+            }
+            .padding(.top, 8)
+        }
+        .padding(CardStyle.padding)
+        .cardBackground()
+    }
+
+    @ViewBuilder
+    private func infoRow(_ title: LocalizedStringKey, _ value: String?) -> some View {
+        if let value, !value.isEmpty {
+            LabeledContent(title) {
+                Text(value)
+                    .monospaced()
+                    .textSelection(.enabled)
+            }
+            .font(.subheadline)
+            .padding(.vertical, 6)
+        }
+    }
+}
+
+extension Color {
+    /// Fitness's bright figures are made for a dark background; in light mode they're darkened
+    /// so they stay readable on a light card.
+    func readable(in colorScheme: ColorScheme) -> Color {
+        colorScheme == .light ? mix(with: .black, by: 0.3) : self
+    }
+}
+
+// MARK: - Shared pieces
 
 struct TagView: View {
     let tag: String
 
     var body: some View {
         Text(tag)
+            .font(.subheadline)
             .lineLimit(1)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Color.blue.opacity(0.2))
-            .foregroundStyle(.blue)
-            .clipShape(Capsule())
+            .background(Color.accentColor.opacity(0.15), in: .capsule)
+            .foregroundStyle(.tint)
     }
 }
 
+/// A section heading above a card, in the same style as the Accounts tab's group headings.
 struct TransactionDetailSectionHeader: View {
-    let title: String
-    let subTitle: String?
-
-    init(title: String = "Details", subTitle: String? = nil) {
-        self.title = title
-        self.subTitle = subTitle
-    }
+    let title: LocalizedStringKey
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .fontWeight(.bold)
-                .font(.title2)
-
-            if let subTitle = subTitle {
-                Text(subTitle)
-                    .font(.caption)
-                    .fontWeight(.light)
-                    .foregroundStyle(Color.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal)
-    }
-}
-
-struct TransactionDetailHeader: View {
-    var data: TransactionsDatum
-    @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 60
-    var body: some View {
-        HStack {
-            Image(
-                systemName: transactionTypeIcon(
-                    data.attributes?.transactions?
-                        .first?
-                        .type ?? "unknown"
-                )
-            )
-            .foregroundStyle(
-                transactionTypeStyle(
-                    data.attributes?.transactions?.first?.type ?? "unknown"
-                )
-            )
-            .frame(width: iconSize * 1.33, height: iconSize)
-            .font(.system(size: iconSize))
-
-            VStack(alignment: .leading) {
-                HStack {
-                    Text(transactionMainTitle(data))
-                    if data.isSplitTransaction {
-                        SplitBadge()
-                    }
-                    if data.attributes?.transactions?.first?.reconciled == true {
-                        SplitBadge(text: "Reconciled", imageName: "checkmark.seal.fill", backgroundColor: .blue)
-                    }
-                }
-
-                Text(
-                    data.attributes?.transactions?.first?.type?.capitalized
-                        ?? "Unknown"
-                ).foregroundStyle(
-                    transactionTypeColor(
-                        type: data.attributes?.transactions?.first?.type
-                            ?? "unknown"
-                    )
-                )
-                Spacer()
-                Text(
-                    formatJSONToPrettyStringDate(
-                        data.attributes?.transactions?.first?.date
-                            ?? "Unknown"
-                    )
-                        ?? "Unknown"
-                )
-                .font(.footnote)
-            }
-            Spacer()
-        }.padding()
-    }
-}
-
-struct TransactionDetailMoreInfo: View {
-    @State private var showDetails = false
-
-    let transactionID: String?
-    let transaction: TransactionsDatum?
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            HStack {
-                Text("More Info")
-                Spacer()
-                Image(systemName: showDetails ? "eye.fill" : "eye.slash.fill").contentTransition(
-                    .symbolEffect(.automatic)
-                )
-            }.highPriorityGesture(
-                TapGesture().onEnded {
-                    withAnimation {
-                        showDetails.toggle()
-                    }
-                }
-            )
-
-            if showDetails {
-                Text("Transaction ID: \(transactionID ?? "N/A")")
-                if let latitude = transaction?.attributes?.transactions?.first?.latitude,
-                   let longitude = transaction?.attributes?.transactions?.first?.longitude,
-                   let mapsURL = URL(string: "https://maps.apple.com/?ll=\(latitude),\(longitude)") {
-                    Link(destination: mapsURL) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "map.fill")
-                            Text("Open Location in Maps")
-                        }
-                    }
-                    .foregroundStyle(Color.accentColor)
-                }
-                Spacer()
-            }
-        }
-        .foregroundStyle(Color.gray)
-        .padding(.horizontal)
-    }
-}
-
-struct TransactionInfoCard: View {
-    var transaction: TransactionsDatum
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Amount section
-            AmountSection(transaction: transaction)
-            Divider()
-            // Source/Destination section
-            AccountsSection(transaction: transaction)
-            // Category/Budget/Bill — split transactions show these per-split in
-            // SplitTransactionCard instead, since the parent journal doesn't have a single
-            // category/budget/bill of its own.
-            if !transaction.isSplitTransaction {
-                Divider()
-                CategorySection(transaction: transaction)
-
-                if let billName = transaction.attributes?.transactions?.first?.billName,
-                   !billName.isEmpty {
-                    Divider()
-                    BillSection(transaction: transaction)
-                }
-            }
-        }
-        .padding(.horizontal)
-        .cardBackground()
-        .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
-    }
-}
-
-struct AmountSection: View {
-    var transaction: TransactionsDatum
-
-    var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading) {
-                if transaction.isSplitTransaction {
-                    Text("Total Amount")
-                } else {
-                    Text("Amount").font(.title3)
-                }
-                Text(
-                    formatAmount(
-                        calculateTransactionTotalAmount(transaction),
-                        symbol: transaction.attributes?.transactions?.first?.currencySymbol
-                    )
-                )
-                .font(.largeTitle)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-                .foregroundStyle(
-                    transactionTypeColor(
-                        type: transaction.attributes?.transactions?.first?.type ?? "unknown"
-                    )
-                )
-                .contentTransition(.numericText(countsDown: true))
-
-                if let foreignAmount = transaction.attributes?.transactions?.first?.foreignAmount,
-                   let foreignSymbol = transaction.attributes?.transactions?.first?.foreignCurrencySymbol {
-                    Text("≈ \(formatAmount(foreignAmount, symbol: foreignSymbol))")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding()
-            Spacer()
-        }
-    }
-}
-
-struct AccountsSection: View {
-    let transaction: TransactionsDatum
-
-    @AppStorage(UserDefaultKeys.showSourceBalanceAfter) private var showSourceBalanceAfter = false
-    @AppStorage(UserDefaultKeys.showDestinationBalanceAfter) private var showDestinationBalanceAfter = false
-
-    var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading) {
-                Text("Source").font(.title3)
-                Text(transaction.attributes?.transactions?.first?.sourceName ?? "Unknown")
-                    .font(.largeTitle)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                if showSourceBalanceAfter,
-                   let balance = transaction.attributes?.transactions?.first?.sourceBalanceAfter {
-                    Text(
-                        "Balance after: \(formatAmount(balance, symbol: transaction.attributes?.transactions?.first?.currencySymbol))"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-            }
-            .padding()
-
-            Spacer()
-
-            VStack(alignment: .leading) {
-                Text("Destination").font(.title3)
-                Text(transaction.attributes?.transactions?.first?.destinationName ?? "Unknown")
-                    .font(.largeTitle)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                if showDestinationBalanceAfter,
-                   let balance = transaction.attributes?.transactions?.first?.destinationBalanceAfter {
-                    Text(
-                        "Balance after: \(formatAmount(balance, symbol: transaction.attributes?.transactions?.first?.currencySymbol))"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-            }
-            .padding()
-        }
-    }
-}
-
-struct CategorySection: View {
-    let transaction: TransactionsDatum
-
-    var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading) {
-                Text("Category").font(.title3)
-                Text(transaction.attributes?.transactions?.first?.categoryName ?? "Unknown")
-                    .font(.largeTitle)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-            }
-            .padding()
-
-            Spacer()
-
-            if let budgetName = transaction.attributes?.transactions?.first?.budgetName {
-                VStack(alignment: .leading) {
-                    Text("Budget").font(.title3)
-                    Text(budgetName)
-                        .font(.largeTitle)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                }
-                .padding()
-            }
-        }
-    }
-}
-
-struct BillSection: View {
-    let transaction: TransactionsDatum
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text("Bill").font(.title3)
-            Text(transaction.attributes?.transactions?.first?.billName ?? "Unknown")
-                .font(.title)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct SplitTransactionCard: View {
-    let transaction: TransactionsTransaction
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Amount Section
-            HStack(alignment: .top) {
-                VStack(alignment: .leading) {
-                    Text("Amount").font(.title3)
-                    Text(
-                        formatAmount(
-                            transaction.amount ?? "Unknown",
-                            symbol: transaction.currencySymbol
-                        )
-                    )
-                    .font(.largeTitle)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                    .foregroundStyle(
-                        transactionTypeColor(type: transaction.type ?? "unknown")
-                    )
-                }
-                .padding()
-                Spacer()
-            }
-
-            Divider()
-
-            // Category and Budget Section
-            HStack(alignment: .top) {
-                VStack(alignment: .leading) {
-                    Text("Category").font(.title3)
-                    Text(transaction.categoryName ?? "Unknown")
-                        .font(.largeTitle)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                }
-                .padding()
-
-                Spacer()
-
-                if transaction.budgetName != nil {
-                    VStack(alignment: .leading) {
-                        Text("Budget").font(.title3)
-                        Text(transaction.budgetName ?? "Unknown")
-                            .font(.largeTitle)
-                            .minimumScaleFactor(0.5)
-                            .lineLimit(1)
-                    }
-                    .padding()
-                }
-            }
-        }
-        .padding(.horizontal)
-        .cardBackground()
-        .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -619,15 +670,11 @@ struct NotesCard: View {
     let notes: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(notes)
-                .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
-                .padding(.vertical)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal)
-        .cardBackground()
-        .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
+        Text(notes)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CardStyle.padding)
+            .cardBackground()
     }
 }
 
@@ -641,26 +688,11 @@ struct TagsCard: View {
                     TagView(tag: tag)
                 }
             }
-            .padding(.vertical, 14)
-            .padding(.horizontal)
+            .padding(.vertical, 12)
+            .padding(.horizontal, CardStyle.padding)
         }
         .frame(maxWidth: .infinity)
         .cardBackground()
         .clipShape(.rect(cornerRadius: CardStyle.cornerRadius, style: .continuous))
     }
 }
-
-// struct TransactionDetailAmountSection: View {
-//    let title: String
-//   let
-//
-//    var body: some View {
-//        VStack(alignment: .leading) {
-//            Text(title).font(.title3)
-//            Text(formatAmount)
-//        }
-//    }
-// }
-// #Preview {
-//    TransactionDetail()
-// }
