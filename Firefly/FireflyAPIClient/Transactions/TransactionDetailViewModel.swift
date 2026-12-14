@@ -10,7 +10,6 @@ final class TransactionDetailViewModel {
     var transaction: TransactionDetailDatum?
     var isLoading = true
     var errorMessage: String?
-    var showDeleteAlert = false
 
     let transactionId: String
 

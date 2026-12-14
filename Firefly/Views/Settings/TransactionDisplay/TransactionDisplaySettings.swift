@@ -3,7 +3,7 @@ import SwiftUI
 struct TransactionDisplaySettings: View {
     @AppStorage(UserDefaultKeys.showSourceBalanceAfter) private var showSourceBalanceAfter = false
     @AppStorage(UserDefaultKeys.showDestinationBalanceAfter) private var showDestinationBalanceAfter = false
-    @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var transactionRowSwipeActions = false
+    @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var transactionRowSwipeActions = true
 
     var body: some View {
         ScrollView {

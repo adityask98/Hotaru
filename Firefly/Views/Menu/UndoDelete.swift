@@ -97,35 +97,36 @@ final class PendingDeleteManager {
 
 // MARK: - UndoSnackbar
 
-/// Bottom snackbar shown while a delete is pending, offering Undo.
+/// Content of the tab bar's bottom accessory while a delete is pending, offering Undo.
+///
+/// The accessory supplies its own Liquid Glass platter, so this is just the content. When the
+/// tab bar minimizes the accessory goes inline, where the shorter "Deleted" label fits better.
 struct UndoSnackbar: View {
     let title: String
     let onUndo: () -> Void
 
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "trash.fill")
+            Image(systemName: "trash")
                 .foregroundStyle(.red)
-            Text("Deleted \"\(title)\"")
-                .font(.subheadline)
-                .lineLimit(1)
+            Group {
+                if placement == .inline {
+                    Text("Deleted")
+                } else {
+                    Text("Deleted \"\(title)\"")
+                }
+            }
+            .font(.subheadline)
+            .lineLimit(1)
             Spacer(minLength: 8)
             Button("Undo") {
                 onUndo()
             }
             .font(.subheadline.weight(.semibold))
+            .accessibilityLabel("Undo delete of \(title)")
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
-        .padding(.horizontal)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Deleted \(title). Undo available.")
     }
-}
-
-#Preview {
-    UndoSnackbar(title: "Groceries", onUndo: {})
 }

@@ -50,6 +50,14 @@ struct RootView: View {
         // Resets each tab's navigation state; the selected tab persists via `tabViewLast`.
         .id(hideTabTitles)
         .tabBarMinimizeBehavior(minimizeTabBarOnScroll ? .onScrollDown : .never)
+        // The undo bar rides with the tab bar: above it normally, inline when it minimizes
+        .tabViewBottomAccessory(isEnabled: pendingDeleteManager.pending != nil) {
+            if let pending = pendingDeleteManager.pending {
+                UndoSnackbar(title: pending.title) {
+                    pendingDeleteManager.undo()
+                }
+            }
+        }
         .sheet(isPresented: $tokenSheetShown) {
             // Only lock the sheet when credentials are genuinely missing — a failed
             // check against a server that's merely unreachable must stay dismissable.
@@ -71,16 +79,6 @@ struct RootView: View {
         }
         .transition(.opacity)
         .ignoresSafeArea(.all)
-        .overlay(alignment: .bottom) {
-            if let pending = pendingDeleteManager.pending {
-                UndoSnackbar(title: pending.title) {
-                    pendingDeleteManager.undo()
-                }
-                .padding(.bottom, 70) // keep clear of the tab bar
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.spring(duration: 0.35), value: pendingDeleteManager.pending)
     }
 
     /// Icon-only when "Hide tab titles" is on; the title stays as the VoiceOver label.

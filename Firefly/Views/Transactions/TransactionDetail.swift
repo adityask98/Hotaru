@@ -42,7 +42,7 @@ struct TransactionDetail: View {
                 } else if let transaction = loadedTransaction {
                     TransactionBodyView(
                         transaction: transaction,
-                        onDelete: { viewModel.showDeleteAlert = true }
+                        onDelete: { deleteTransaction(transaction) }
                     )
                 } else if let message = viewModel.errorMessage {
                     ErrorStateView(message: message) {
@@ -59,49 +59,36 @@ struct TransactionDetail: View {
             await viewModel.refreshTransaction()
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Edit", systemImage: "pencil.circle.fill") {
-                        editSheetShown = true
-                    }.disabled(loadedTransaction == nil)
-
-                    Menu {
-                        Button("Clone and Save", systemImage: "document.on.document.fill") {
-                            Task {
-                                await cloneAndSave()
-                            }
-                        }.disabled(loadedTransaction == nil || cloneLoading)
-
-                        Button("Clone and Edit", systemImage: "long.text.page.and.pencil.fill") {
-                            cloneSheetShown = true
-                        }.disabled(loadedTransaction == nil)
-                    } label: {
-                        Label("Clone", systemImage: "document.on.document.fill")
+            // Edit is the primary action, so it stays in the bar
+            ToolbarItem(placement: .topBarPinnedTrailing) {
+                Button("Edit", systemImage: "pencil") {
+                    editSheetShown = true
+                }
+                .disabled(loadedTransaction == nil)
+            }
+            ToolbarOverflowMenu {
+                Button("Clone and Save", systemImage: "document.on.document") {
+                    Task {
+                        await cloneAndSave()
                     }
+                }
+                .disabled(loadedTransaction == nil || cloneLoading)
 
-                    WebviewButton(url: WebviewPaths.transaction(viewModel.transactionId))
-                } label: {
-                    Image(systemName: "ellipsis")
+                Button("Clone and Edit", systemImage: "long.text.page.and.pencil") {
+                    cloneSheetShown = true
                 }
-                .accessibilityLabel("More options")
+                .disabled(loadedTransaction == nil)
+
+                WebviewButton(url: WebviewPaths.transaction(viewModel.transactionId))
+
+                if let transaction = loadedTransaction {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        deleteTransaction(transaction)
+                    }
+                }
             }
         }
-        .alert(
-            "Are you sure you want to delete this transaction?",
-            isPresented: $viewModel.showDeleteAlert
-        ) {
-            Button("Delete", role: .destructive) {
-                // Schedule with an undo window; the snackbar in RootView offers Undo
-                if let data = viewModel.transaction?.data {
-                    pendingDeleteManager.scheduleDelete(
-                        id: data.id ?? transactionID, title: data.transactionTitle
-                    )
-                } else {
-                    pendingDeleteManager.scheduleDelete(id: transactionID, title: "Transaction")
-                }
-                dismiss()
-            }
-        }
+        .toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
         .sheet(
             isPresented: $editSheetShown,
             onDismiss: {
@@ -125,6 +112,15 @@ struct TransactionDetail: View {
         .groupedPageBackground()
         .navigationTitle("Transaction Details")
         .toolbarTitleDisplayMode(.inline)
+    }
+
+    /// Schedules the delete and leaves the screen; no confirmation, since the undo bar
+    /// in the tab bar's accessory offers Undo for the whole timeout.
+    private func deleteTransaction(_ transaction: TransactionsDatum) {
+        pendingDeleteManager.scheduleDelete(
+            id: transaction.id ?? transactionID, title: transaction.transactionTitle
+        )
+        dismiss()
     }
 
     /// Clone and save transaction directly

@@ -12,52 +12,31 @@ struct LoadingSpinner: View {
     }
 }
 
-/// Shared empty state for lists with no content
+/// Shared empty state for lists with no content, in the system's
+/// `ContentUnavailableView` style.
 struct EmptyStateView: View {
     var icon = "tray"
     var message: String
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-            Text(message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 40)
-        .accessibilityElement(children: .combine)
+        ContentUnavailableView(message, systemImage: icon)
     }
 }
 
-/// Shared error state with a retry button, used by list screens
+/// Shared error state with a retry button, in the system's `ContentUnavailableView` style.
 struct ErrorStateView: View {
     var message: String
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.largeTitle)
-                .foregroundStyle(.orange)
-                .padding(.bottom, 4)
-
+        ContentUnavailableView {
+            Label("Couldn't Load", systemImage: "exclamationmark.triangle")
+        } description: {
             Text(message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            Button("Try Again") {
-                onRetry()
-            }
-            .buttonStyle(.bordered)
-            .padding(.top, 4)
+        } actions: {
+            Button("Try Again", action: onRetry)
+                .buttonStyle(.bordered)
         }
-        .frame(maxWidth: .infinity)
-        .padding()
     }
 }
 

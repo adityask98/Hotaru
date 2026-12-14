@@ -76,7 +76,8 @@ struct TransactionsView: View {
             .transactionNavigationDestination()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                // Pinned so the filter never collapses into an overflow menu
+                ToolbarItem(placement: .topBarPinnedTrailing) {
                     Button {
                         filterShown = true
                     } label: {

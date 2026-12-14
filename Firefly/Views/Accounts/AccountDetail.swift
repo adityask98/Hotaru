@@ -3,7 +3,6 @@ import SwiftUI
 struct AccountDetail: View {
     let account: AccountsDatum
     @State private var viewModel: AccountDetailViewModel
-    @Environment(\.openURL) private var openURL
     @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
 
     init(account: AccountsDatum) {
@@ -105,19 +104,13 @@ struct AccountDetail: View {
                     }
                 }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Open Webview", systemImage: "safari") {
-                        if let accountID = account.id {
-                            SafariBuilder(apiURL: WebviewPaths.account(accountID), openURL: openURL)
-                        }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
+            ToolbarOverflowMenu {
+                if let accountID = account.id {
+                    WebviewButton(url: WebviewPaths.account(accountID))
                 }
-                .accessibilityLabel("More options")
             }
         }
+        .toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
     }
 }
 

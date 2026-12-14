@@ -2,7 +2,6 @@ import SwiftUI
 
 struct CategoryDetailView: View {
     let category: CategoriesDatum?
-    @Environment(\.openURL) private var openURL
     @State private var viewModel: CategoryDetailViewModel
 
     init(category: CategoriesDatum? = nil) {
@@ -64,19 +63,13 @@ struct CategoryDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(category?.attributes?.name ?? "Unknown Category")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Open Webview", systemImage: "safari") {
-                        if let categoryID = category?.id {
-                            SafariBuilder(apiURL: WebviewPaths.category(categoryID), openURL: openURL)
-                        }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
+            ToolbarOverflowMenu {
+                if let categoryID = category?.id {
+                    WebviewButton(url: WebviewPaths.category(categoryID))
                 }
-                .accessibilityLabel("More options")
             }
         }
+        .toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
     }
 }
 
