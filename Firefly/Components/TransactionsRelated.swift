@@ -15,6 +15,35 @@ extension EnvironmentValues {
     /// Shared by every row in a stack and its detail destination; `nil` outside a stack
     /// set up with `transactionNavigationScope()`, in which case rows simply don't zoom.
     @Entry var transactionZoomNamespace: Namespace.ID?
+
+    /// Set on a list of one account's transactions (`AccountDetail`). Rows and day totals
+    /// are then signed from that account's side, so a transfer out of it reads as money
+    /// leaving, and rows leave out the account name the whole screen is about.
+    @Entry var transactionListAccountID: String?
+}
+
+extension TransactionsDatum {
+    /// The total signed from `accountID`'s side: negative when money leaves that account,
+    /// positive when it arrives. Without an account (or when it's on neither side),
+    /// withdrawals are negative, deposits positive and transfers `nil`, since they only
+    /// move money between the user's own accounts.
+    func signedTotal(from accountID: String?) -> Decimal? {
+        guard let first = attributes?.transactions?.first else { return nil }
+        let total = calculateTransactionTotalAmount(self)
+        if let accountID {
+            if first.sourceID == accountID {
+                return -total
+            }
+            if first.destinationID == accountID {
+                return total
+            }
+        }
+        switch first.type {
+        case "withdrawal": return -total
+        case "deposit": return total
+        default: return nil
+        }
+    }
 }
 
 extension View {
@@ -108,24 +137,19 @@ struct TransactionDay: Identifiable {
         return days
     }
 
-    /// Net of the day's withdrawals and deposits (transfers move money between the user's own
-    /// accounts, so they're left out), or `nil` when the day mixes currencies or has only transfers.
-    var netTotal: (amount: Decimal, symbol: String?, decimalPlaces: Int?)? {
-        let counted = transactions.compactMap { datum -> TransactionsTransaction? in
-            guard let first = datum.attributes?.transactions?.first,
-                  first.type == "withdrawal" || first.type == "deposit" else { return nil }
-            return first
+    /// Net of the day's money in and out, signed as `TransactionsDatum.signedTotal(from:)`
+    /// does — so across all accounts transfers are left out, while on one account's list
+    /// they count. `nil` when the day mixes currencies or nothing counts.
+    func netTotal(from accountID: String?) -> (amount: Decimal, symbol: String?, decimalPlaces: Int?)? {
+        let counted = transactions.compactMap { datum -> (Decimal, TransactionsTransaction)? in
+            guard let signed = datum.signedTotal(from: accountID),
+                  let first = datum.attributes?.transactions?.first else { return nil }
+            return (signed, first)
         }
-        guard let first = counted.first,
-              counted.allSatisfy({ $0.currencyCode == first.currencyCode }) else { return nil }
+        guard let first = counted.first?.1,
+              counted.allSatisfy({ $0.1.currencyCode == first.currencyCode }) else { return nil }
 
-        let net = transactions.reduce(Decimal.zero) { sum, datum in
-            switch datum.attributes?.transactions?.first?.type ?? "" {
-            case "withdrawal": sum - calculateTransactionTotalAmount(datum)
-            case "deposit": sum + calculateTransactionTotalAmount(datum)
-            default: sum
-            }
-        }
+        let net = counted.reduce(Decimal.zero) { $0 + $1.0 }
         return (net, first.currencySymbol, first.currencyDecimalPlaces)
     }
 }
@@ -185,6 +209,7 @@ struct TransactionsList: View {
 /// day's net total trailing.
 struct TransactionDayHeader: View {
     let day: TransactionDay
+    @Environment(\.transactionListAccountID) private var accountID
 
     private var title: String {
         let calendar = Calendar.current
@@ -208,7 +233,7 @@ struct TransactionDayHeader: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
             Spacer()
-            if let total = day.netTotal, total.amount != 0 {
+            if let total = day.netTotal(from: accountID), total.amount != 0 {
                 Text(signedAmountText(total.amount, symbol: total.symbol, decimalPlaces: total.decimalPlaces))
                     .monospacedDigit()
                     .accessibilityLabel(
@@ -316,6 +341,7 @@ struct TransactionsRow: View {
     @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var swipeActionsEnabled = true
 
     @Environment(\.transactionZoomNamespace) private var zoomNamespace
+    @Environment(\.transactionListAccountID) private var listAccountID
     /// Per-row zoom source — see `TransactionRoute`.
     @State private var zoomSourceID = UUID().uuidString
 
@@ -327,20 +353,16 @@ struct TransactionsRow: View {
         first?.type ?? "unknown"
     }
 
-    /// Withdrawals read as money out, deposits as money in; transfers are unsigned.
-    private var signedAmount: Decimal {
-        let total = calculateTransactionTotalAmount(transaction)
-        switch type {
-        case "withdrawal": return -total
-        case "deposit": return total
-        default: return 0
-        }
+    /// Money out is negative, money in positive — from the list's account when there is one.
+    /// `nil` for a transfer on an all-accounts list, which is shown unsigned.
+    private var signedAmount: Decimal? {
+        transaction.signedTotal(from: listAccountID)
     }
 
     private var amountText: String {
         let symbol = first?.currencySymbol
         let places = first?.currencyDecimalPlaces
-        if type == "withdrawal" || type == "deposit" {
+        if let signedAmount {
             return signedAmountText(signedAmount, symbol: symbol, decimalPlaces: places)
         }
         return formatAmount(calculateTransactionTotalAmount(transaction), symbol: symbol, decimalPlaces: places)
@@ -356,7 +378,16 @@ struct TransactionsRow: View {
         if let category = first?.categoryName, !category.isEmpty {
             parts.append(category)
         }
-        if showAccount {
+        if let listAccountID {
+            // The screen is already about this account; only a transfer's other side is news
+            if type == "transfer" {
+                if first?.sourceID == listAccountID, let destination = first?.destinationName {
+                    parts.append(String(localized: "To \(destination)"))
+                } else if let source = first?.sourceName {
+                    parts.append(String(localized: "From \(source)"))
+                }
+            }
+        } else if showAccount {
             switch type {
             case "deposit":
                 if let name = first?.destinationName {
@@ -410,7 +441,7 @@ struct TransactionsRow: View {
                     Text(amountText)
                         .font(.body.weight(.semibold))
                         .monospacedDigit()
-                        .foregroundStyle(type == "deposit" ? Color.green : Color.primary)
+                        .foregroundStyle((signedAmount ?? 0) > 0 ? Color.green : Color.primary)
                         .lineLimit(1)
                     if !dateText.isEmpty {
                         Text(dateText)

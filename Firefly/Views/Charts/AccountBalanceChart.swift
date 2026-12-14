@@ -45,6 +45,11 @@ private struct AccountBalancePoint: Identifiable {
 
 struct AccountBalanceChart: View {
     let store: ChartOverviewStore
+    /// Limits the chart to one account (matched by name, which is how the overview endpoint
+    /// labels its series). `nil` charts every account in `preselected`.
+    var accountName: String?
+    /// The overview endpoint's account selection: "assets" or "liabilities".
+    var preselected = "assets"
 
     @State private var chartData: ChartOverview?
     @State private var isLoading = false
@@ -54,8 +59,10 @@ struct AccountBalanceChart: View {
     @State private var customStartDate: Date
     @State private var customEndDate: Date
 
-    init(store: ChartOverviewStore) {
+    init(store: ChartOverviewStore, accountName: String? = nil, preselected: String = "assets") {
         self.store = store
+        self.accountName = accountName
+        self.preselected = preselected
         let calendar = Calendar.current
         let now = Date()
         let sixMonthsAgo = calendar.date(byAdding: .month, value: -6, to: now) ?? now
@@ -67,6 +74,9 @@ struct AccountBalanceChart: View {
         var result: [AccountBalancePoint] = []
         for element in chartData ?? [] {
             guard let account = element.label, let entries = element.entries else { continue }
+            if let accountName, account != accountName {
+                continue
+            }
             let currencyCode = element.currencyCode ?? ""
             for (dateString, valueString) in entries {
                 guard let date = parseEntryDate(dateString), let value = Double(valueString) else { continue }
@@ -85,18 +95,16 @@ struct AccountBalanceChart: View {
         Dictionary(grouping: points, by: \.account)
     }
 
-    private var displayedPeriod: String {
-        if selectedPeriod == .custom {
-            let formatter = CachedFormatters.shortDate
-            return "\(formatter.string(from: customStartDate)) - \(formatter.string(from: customEndDate))"
-        }
-        return selectedPeriod.rawValue
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(displayedPeriod).font(.footnote).foregroundStyle(.secondary)
+                // The picker already names the preset; spell out only a custom range
+                if selectedPeriod == .custom {
+                    let formatter = CachedFormatters.shortDate
+                    Text("\(formatter.string(from: customStartDate)) – \(formatter.string(from: customEndDate))")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Picker("Period", selection: $selectedPeriod) {
                     ForEach(AccountBalancePeriod.allCases) { period in
@@ -104,7 +112,6 @@ struct AccountBalanceChart: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .labelsHidden()
             }
 
             if selectedPeriod == .custom {
@@ -163,36 +170,32 @@ struct AccountBalanceChart: View {
         .padding(.bottom)
     }
 
+    @ViewBuilder
     private var chartView: some View {
-        Chart(points) { point in
-            LineMark(
-                x: .value("Date", point.date),
-                y: .value("Balance", point.value)
-            )
-            .foregroundStyle(by: .value("Account", point.account))
-            .interpolationMethod(.catmullRom)
-        }
-        .chartXSelection(value: $selectedDate)
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .month)) { _ in
-                AxisGridLine()
-                AxisTick()
-                AxisValueLabel(format: .dateTime.month(.abbreviated))
+        if accountName != nil {
+            // One series: the accent colour, no legend
+            Chart(points) { point in
+                LineMark(
+                    x: .value("Date", point.date),
+                    y: .value("Balance", point.value)
+                )
+                .foregroundStyle(.tint)
+                // Each point is the balance at the end of its period, and balances move in
+                // steps; a smoothed curve would invent dips and peaks that never happened.
+                .interpolationMethod(.stepEnd)
             }
-        }
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine()
-                AxisValueLabel {
-                    if let doubleValue = value.as(Double.self) {
-                        Text(formatAxisValue(doubleValue))
-                            .font(.caption2)
-                    }
-                }
+            .modifier(BalanceChartStyle(selectedDate: $selectedDate, height: 200, showsLegend: false))
+        } else {
+            Chart(points) { point in
+                LineMark(
+                    x: .value("Date", point.date),
+                    y: .value("Balance", point.value)
+                )
+                .foregroundStyle(by: .value("Account", point.account))
+                .interpolationMethod(.stepEnd)
             }
+            .modifier(BalanceChartStyle(selectedDate: $selectedDate, height: 260))
         }
-        .chartLegend(position: .bottom, spacing: 16)
-        .frame(height: 260)
     }
 
     @ViewBuilder
@@ -243,13 +246,6 @@ struct AccountBalanceChart: View {
         return formatter.string(from: NSNumber(value: amount)) ?? "\(amount)"
     }
 
-    private func formatAxisValue(_ value: Double) -> String {
-        if abs(value) >= 1_000 {
-            return String(format: "%.0fK", value / 1_000)
-        }
-        return String(format: "%.0f", value)
-    }
-
     private func loadChartData() async {
         let calendar = Calendar.current
         let now = Date()
@@ -271,12 +267,52 @@ struct AccountBalanceChart: View {
                 startDate: formatDateToYYYYMMDD(startDate),
                 endDate: formatDateToYYYYMMDD(endDate),
                 period: selectedPeriod.grouping,
-                preselected: "assets"
+                preselected: preselected
             )
         } catch {
             loadFailed = true
             AppLog.networkError("Failed to load account balance chart", error)
         }
         isLoading = false
+    }
+}
+
+/// Axes, scrubbing and size shared by the all-accounts and single-account charts.
+private struct BalanceChartStyle: ViewModifier {
+    @Binding var selectedDate: Date?
+    let height: CGFloat
+    var showsLegend = true
+
+    func body(content: Content) -> some View {
+        content
+            .chartXSelection(value: $selectedDate)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .month)) { _ in
+                    AxisGridLine()
+                    AxisTick()
+                    AxisValueLabel(format: .dateTime.month(.abbreviated))
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading) { value in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let doubleValue = value.as(Double.self) {
+                            Text(formatAxisValue(doubleValue))
+                                .font(.caption2)
+                        }
+                    }
+                }
+            }
+            .chartLegend(showsLegend ? .visible : .hidden)
+            .chartLegend(position: .bottom, spacing: 16)
+            .frame(height: height)
+    }
+
+    private func formatAxisValue(_ value: Double) -> String {
+        if abs(value) >= 1_000 {
+            return String(format: "%.0fK", value / 1_000)
+        }
+        return String(format: "%.0f", value)
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 struct AccountDetail: View {
     let account: AccountsDatum
     @State private var viewModel: AccountDetailViewModel
+    @State private var chartStore = ChartOverviewStore()
     @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
 
     init(account: AccountsDatum) {
@@ -10,28 +11,60 @@ struct AccountDetail: View {
         _viewModel = State(initialValue: AccountDetailViewModel(accountID: account.id ?? "1"))
     }
 
+    private var isLiability: Bool {
+        account.attributes?.type == "liabilities" || account.attributes?.type == "liability"
+    }
+
+    /// What kind of account this is, in words, for the navigation subtitle.
+    private var kindDescription: String {
+        if isLiability {
+            return account.attributes?.liabilityType?.capitalized ?? String(localized: "Liability")
+        }
+        switch account.attributes?.accountRole {
+        case "savingAsset": return String(localized: "Savings account")
+        case "sharedAsset": return String(localized: "Shared account")
+        case "ccAsset": return String(localized: "Credit card")
+        case "cashWalletAsset": return String(localized: "Cash wallet")
+        default: return String(localized: "Asset account")
+        }
+    }
+
+    private var balanceText: String {
+        guard let balance = account.balance else { return "—" }
+        return formatAmount(
+            balance,
+            symbol: account.attributes?.currencySymbol,
+            decimalPlaces: account.attributes?.currencyDecimalPlaces
+        )
+    }
+
     var body: some View {
         ScrollView {
-            VStack(spacing: 4) {
-                Text("Current balance")
-                    .font(.subheadline)
+            // Balance, with its history right under it
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Current Balance")
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Text(
-                    formatAmount(
-                        account.attributes?.currentBalance ?? "Unknown",
-                        symbol: account.attributes?.currencySymbol
-                    )
-                )
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .monospacedDigit()
-                .redacted(reason: amountHidden ? .placeholder : [])
-            }
-            .padding(.top, 32)
-            .padding(.bottom)
+                Text(balanceText)
+                    .font(.largeTitle.weight(.bold))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .redacted(reason: amountHidden ? .placeholder : [])
 
-            // Notes
-            NotesDisplayField(notes: account.attributes?.notes)
+                AccountBalanceChart(
+                    store: chartStore,
+                    accountName: account.attributes?.name,
+                    preselected: isLiability ? "liabilities" : "assets"
+                )
+                .padding(.horizontal, -16) // the chart pads itself; align with the amount
+                .padding(.top, 8)
+            }
+            .padding(.top, CardStyle.padding)
+            .padding(.horizontal, CardStyle.padding)
+            .cardBackground()
+            .padding(.horizontal)
+            .padding(.top, 8)
 
             if account.attributes?.accountNumber != nil {
                 AccountNumberCopiableView(
@@ -39,10 +72,13 @@ struct AccountDetail: View {
                 )
                 .cardBackground()
                 .padding(.horizontal)
+                .padding(.top, 12)
             }
 
+            NotesDisplayField(notes: account.attributes?.notes)
+
             HStack {
-                Text("Recent Transactions")
+                Text("Transactions")
                     .fontWeight(.bold)
                     .font(.title2)
                 Spacer()
@@ -69,9 +105,16 @@ struct AccountDetail: View {
                         }
                     }
                 )
+                // Signs amounts and day totals from this account's side
+                .environment(\.transactionListAccountID, account.id)
             }
         }
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .groupedPageBackground()
+        .refreshable {
+            chartStore.invalidate()
+            await viewModel.fetchTransactions()
+        }
         .onAppear {
             Task {
                 if viewModel.transactions == nil {
@@ -94,16 +137,10 @@ struct AccountDetail: View {
         ) { _ in
             Task { await viewModel.fetchTransactions() }
         }
+        .navigationTitle(account.attributes?.name ?? String(localized: "Account"))
+        .navigationSubtitle(kindDescription)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                VStack {
-                    Text(account.attributes?.name ?? "Unknown").font(.headline)
-                    if let type = account.attributes?.type {
-                        Text("\(type.capitalized) Account")
-                    }
-                }
-            }
             ToolbarOverflowMenu {
                 if let accountID = account.id {
                     WebviewButton(url: WebviewPaths.account(accountID))
