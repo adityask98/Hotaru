@@ -43,6 +43,12 @@ struct HomeView: View {
             // Keeps the last section clear of the floating add button
             .contentMargins(.bottom, 96, for: .scrollContent)
             .groupedPageBackground()
+            // On the root screen rather than the stack, so it doesn't follow pushed screens
+            .overlay(alignment: .bottomTrailing) {
+                FloatingButton(action: {
+                    menuViewModel.openTransactionSheet()
+                })
+            }
             .refreshable {
                 await refreshAll()
             }
@@ -87,11 +93,6 @@ struct HomeView: View {
             }
         }
         .transactionNavigationScope()
-        .overlay(alignment: .bottomTrailing) {
-            FloatingButton(action: {
-                menuViewModel.openTransactionSheet()
-            })
-        }
     }
 
     /// The page's single period control — the menu picks the period, and its label
