@@ -22,7 +22,9 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    periodControl
+                    if selectedPeriod == .custom {
+                        customRangeCard
+                    }
 
                     HomeSummaryCard(
                         state: viewModel.summary,
@@ -52,26 +54,18 @@ struct HomeView: View {
             .refreshable {
                 await refreshAll()
             }
-            .navigationTitle("Home")
-            .transactionNavigationDestination()
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        CategoriesView()
-                    } label: {
-                        Image(systemName: "tray.full")
+            // The title is the period every section below is scoped to; tapping it changes it
+            .navigationTitle(Text(selectedPeriod.title))
+            .navigationSubtitle(range.label)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleMenu {
+                Picker("Period", selection: $selectedPeriod) {
+                    ForEach(TimePeriod.allCases) { period in
+                        Text(period.title).tag(period)
                     }
-                    .accessibilityLabel("Categories")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        BudgetsView()
-                    } label: {
-                        Image(systemName: "chart.line.text.clipboard")
-                    }
-                    .accessibilityLabel("Budgets")
                 }
             }
+            .transactionNavigationDestination()
             // Re-runs whenever the selected period resolves to a different range
             .task(id: range.key) {
                 await viewModel.load(range: range)
@@ -95,41 +89,14 @@ struct HomeView: View {
         .transactionNavigationScope()
     }
 
-    /// The page's single period control — the menu picks the period, and its label
-    /// spells out the dates that period resolves to.
-    private var periodControl: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Menu {
-                Picker("Period", selection: $selectedPeriod) {
-                    ForEach(TimePeriod.allCases) { period in
-                        Text(period.rawValue).tag(period)
-                    }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "calendar")
-                    Text(range.label)
-                    Image(systemName: "chevron.down")
-                        .font(.caption2)
-                }
-                .font(.subheadline)
-                .fontWeight(.medium)
+    private var customRangeCard: some View {
+        HomeCard(padding: 14) {
+            VStack(spacing: 10) {
+                DatePicker("Start", selection: $customStartDate, displayedComponents: .date)
+                DatePicker("End", selection: $customEndDate, displayedComponents: .date)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .accessibilityLabel("Period, \(range.label)")
-
-            if selectedPeriod == .custom {
-                Card(padding: 14) {
-                    VStack(spacing: 10) {
-                        DatePicker("Start", selection: $customStartDate, displayedComponents: .date)
-                        DatePicker("End", selection: $customEndDate, displayedComponents: .date)
-                    }
-                    .datePickerStyle(.compact)
-                }
-            }
+            .datePickerStyle(.compact)
         }
-        .padding(.horizontal)
     }
 
     private var categoriesSection: some View {

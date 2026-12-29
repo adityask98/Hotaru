@@ -10,6 +10,15 @@ enum TimePeriod: String, CaseIterable, Identifiable {
     var id: String {
         rawValue
     }
+
+    /// Display name. The raw value is what's persisted, so it stays untranslated.
+    var title: LocalizedStringResource {
+        switch self {
+        case .currentMonth: "Current Month"
+        case .last30Days: "Last 30 Days"
+        case .custom: "Custom"
+        }
+    }
 }
 
 /// A resolved start/end pair, plus the string forms the API wants.

@@ -32,6 +32,8 @@ enum ThemeMode: String, CaseIterable {
 
 struct ThemeView: View {
     @AppStorage(UserDefaultKeys.selectedTheme) private var selectedTheme: ThemeMode = .system
+    /// The icon's circle grows with its glyph
+    @ScaledMetric(relativeTo: .headline) private var iconSize: CGFloat = 40
 
     var body: some View {
         ScrollView {
@@ -44,7 +46,7 @@ struct ThemeView: View {
         }
         .background(Color(.systemGroupedBackground))
         .sensoryFeedback(.selection, trigger: selectedTheme)
-        .navigationTitle("Appearance")
+        .navigationTitle("Theme")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -59,25 +61,25 @@ struct ThemeView: View {
                 ZStack {
                     Circle()
                         .fill(theme.iconTint.opacity(selected ? 0.18 : 0.1))
-                        .frame(width: 40, height: 40)
+                        .frame(width: iconSize, height: iconSize)
                     Image(systemName: theme.icon)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.headline)
                         .foregroundStyle(theme.iconTint)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(theme.rawValue)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.callout.weight(.semibold))
                         .foregroundStyle(.primary)
                     Text(theme.caption)
-                        .font(.system(size: 13))
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 21))
+                    .font(.title3)
                     .foregroundStyle(selected ? Color.accentColor : Color(.tertiaryLabel))
             }
             .padding(.horizontal, 16)

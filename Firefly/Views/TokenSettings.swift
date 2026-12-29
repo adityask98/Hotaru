@@ -13,6 +13,9 @@ struct TokenSettings: View {
     /// them. Hides Cancel and blocks swipe-to-dismiss; a successful save still dismisses.
     var requiresCredentials = false
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .callout) private var pasteButtonSize: CGFloat = 38
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -42,7 +45,7 @@ struct TokenSettings: View {
     private var header: some View {
         ZStack {
             Text("Credentials")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.headline)
 
             HStack {
                 if !requiresCredentials {
@@ -58,6 +61,8 @@ struct TokenSettings: View {
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 14)
+        // Stops growing where a navigation bar would, so the title and buttons don't collide
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var saveButton: some View {
@@ -65,11 +70,11 @@ struct TokenSettings: View {
             HStack(spacing: 5) {
                 if tokenSettingsValues.saved {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.caption.weight(.bold))
                 }
                 Text(tokenSettingsValues.saved ? "Saved" : "Save")
             }
-            .font(.system(size: 15, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(tokenSettingsValues.canSave ? .white : .secondary)
             .padding(.horizontal, 18)
             .padding(.vertical, 7)
@@ -138,13 +143,13 @@ struct TokenSettings: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("API TOKEN")
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .tracking(0.6)
                     .foregroundStyle(.secondary)
                 Spacer()
                 if !tokenSettingsValues.pasteMessage.isEmpty {
                     Text(tokenSettingsValues.pasteMessage)
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .transition(.opacity)
                 }
@@ -166,9 +171,9 @@ struct TokenSettings: View {
 
                 Button(action: tokenSettingsValues.pasteToken) {
                     Image(systemName: "doc.on.clipboard")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.callout.weight(.medium))
                         .foregroundStyle(Color.accentColor)
-                        .frame(width: 38, height: 38)
+                        .frame(width: pasteButtonSize, height: pasteButtonSize)
                         .background(Circle().fill(Color.accentColor.opacity(0.12)))
                 }
                 .buttonStyle(.plain)
@@ -178,7 +183,7 @@ struct TokenSettings: View {
             Text(
                 "Firefly III → Profile → OAuth → Personal Access Tokens. The field masks automatically once you tap away."
             )
-            .font(.system(size: 12))
+            .font(.caption)
             .foregroundStyle(.secondary)
         }
         .animation(.easeOut(duration: 0.15), value: tokenSettingsValues.pasteMessage)
@@ -194,13 +199,13 @@ struct TokenSettings: View {
                 .textInputAutocapitalization(.never)
                 .keyboardType(.asciiCapable)
                 .fontDesign(.monospaced)
-                .font(.system(size: 14))
+                .font(.subheadline)
                 .privacySensitive(true)
                 .opacity(tokenFocused || tokenSettingsValues.token.isEmpty ? 1 : 0)
 
             if !tokenFocused && !tokenSettingsValues.token.isEmpty {
                 Text(String(repeating: "•", count: min(tokenSettingsValues.token.count, 40)))
-                    .font(.system(size: 14))
+                    .font(.subheadline)
                     .foregroundStyle(.primary)
                     .allowsHitTesting(false)
                     .accessibilityLabel("Token hidden, tap to reveal")
@@ -211,23 +216,27 @@ struct TokenSettings: View {
     private var instanceURLSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("INSTANCE URL")
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.caption.weight(.semibold))
                 .tracking(0.6)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 8) {
+            // At accessibility sizes the address field needs the full width to itself
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
                 protocolPicker
                 domainField
             }
 
             if case .error(let message) = tokenSettingsValues.domainValidation {
                 Text(message)
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(.red)
                     .transition(.opacity)
             } else if tokenSettingsValues.isDomainValid {
                 Text("Looks good")
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(.green)
                     .transition(.opacity)
             }
@@ -235,10 +244,10 @@ struct TokenSettings: View {
             if tokenSettingsValues.showResolvedURL {
                 HStack(spacing: 7) {
                     Text("Will connect to")
-                        .font(.system(size: 11.5))
+                        .font(.caption2)
                         .foregroundStyle(.secondary)
                     Text(tokenSettingsValues.resolvedURL)
-                        .font(.system(size: 12.5, design: .monospaced))
+                        .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -272,7 +281,7 @@ struct TokenSettings: View {
             tokenSettingsValues.protocolOption = option
         } label: {
             Text(label)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(selected ? .white : .secondary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
@@ -291,7 +300,7 @@ struct TokenSettings: View {
                 .textInputAutocapitalization(.never)
                 .keyboardType(.URL)
                 .fontDesign(.monospaced)
-                .font(.system(size: 14))
+                .font(.subheadline)
 
             if !tokenSettingsValues.domain.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Group {
@@ -301,7 +310,7 @@ struct TokenSettings: View {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
                     }
                 }
-                .font(.system(size: 16))
+                .font(.callout)
                 .transition(.opacity)
             }
         }
@@ -345,7 +354,7 @@ struct TokenSettings: View {
                     EmptyView()
                 }
                 Text(testLabel)
-                    .font(.system(size: 14.5, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(testTextColor)
             }
             .frame(maxWidth: .infinity)
@@ -365,7 +374,7 @@ struct TokenSettings: View {
     private var testErrorDetail: some View {
         if tokenSettingsValues.testState == .failure, !tokenSettingsValues.testErrorMessage.isEmpty {
             Text(tokenSettingsValues.testErrorMessage)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.red)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

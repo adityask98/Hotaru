@@ -119,6 +119,29 @@ func formatDateRange(_ start: Date, _ end: Date) -> String {
     return "\(startText) – \(endText)"
 }
 
+/// "Today", "Yesterday", the weekday within the last week, otherwise the date. Every place
+/// that names a transaction's day uses this, so they can't disagree.
+func relativeDayTitle(_ date: Date) -> String {
+    let calendar = Calendar.current
+    if calendar.isDateInToday(date) {
+        return String(localized: "Today")
+    }
+    if calendar.isDateInYesterday(date) {
+        return String(localized: "Yesterday")
+    }
+    let daysAgo = calendar.dateComponents(
+        [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: .now)
+    ).day ?? 0
+    // Only past days: a future-dated transaction named by weekday would read as last week's
+    if (1..<7).contains(daysAgo) {
+        return date.formatted(.dateTime.weekday(.wide))
+    }
+    if calendar.isDate(date, equalTo: .now, toGranularity: .year) {
+        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+    return date.formatted(date: .abbreviated, time: .omitted)
+}
+
 /// Returns the first date of the current month
 func currentMonthFirstDate() -> Date {
     let calendar = Calendar.current

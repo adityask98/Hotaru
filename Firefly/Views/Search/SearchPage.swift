@@ -6,20 +6,22 @@ struct SearchPage: View {
     var body: some View {
         NavigationStack {
             Group {
-                if searchVM.isLoading {
-                    LoadingSpinner()
+                if let results = searchVM.searchResults, results.data?.isEmpty == false,
+                   !searchVM.searchText.isEmpty, searchVM.errorMessage == nil {
+                    // Earlier results stay up, dimmed, while a refined search is on its way
+                    SearchTransactionsView(transactions: results)
+                        .opacity(searchVM.isSearching ? 0.5 : 1)
+                        .animation(.easeInOut(duration: 0.2), value: searchVM.isSearching)
+                } else if searchVM.isSearching {
+                    ProgressView("Searching…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let errorMessage = searchVM.errorMessage {
                     ErrorStateView(message: errorMessage) {
                         searchVM.search()
                     }
-                } else if let searchResults = searchVM.searchResults {
-                    if searchResults.data?.isEmpty == false {
-                        SearchTransactionsView(transactions: searchResults)
-                    } else {
-                        ContentUnavailableView.search(text: searchVM.searchDebouncedText)
-                    }
+                } else if searchVM.searchResults != nil, !searchVM.searchText.isEmpty {
+                    ContentUnavailableView.search(text: searchVM.searchDebouncedText)
                 } else {
-                    // No search has run yet (empty field, or debounce still pending)
                     ContentUnavailableView(
                         "Search for transactions",
                         systemImage: "magnifyingglass",
@@ -29,9 +31,6 @@ struct SearchPage: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .searchable(text: $searchVM.searchText, placement: .toolbar, prompt: "Search transactions")
-            .onChange(of: searchVM.searchDebouncedText) { _, _ in
-                searchVM.search()
-            }
             .navigationTitle("Search")
             .transactionNavigationDestination()
             .navigationBarTitleDisplayMode(.inline)

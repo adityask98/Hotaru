@@ -5,6 +5,7 @@ struct SystemAbout: View {
     @State private var urlCopyBounce = 0
     @State private var debugCopyTrigger = 0
     @State private var debugCopied = false
+    @ScaledMetric(relativeTo: .subheadline) private var rowIconWidth: CGFloat = 20
 
     var body: some View {
         ScrollView {
@@ -43,14 +44,14 @@ struct SystemAbout: View {
                     .fill(statusColor)
                     .frame(width: 8, height: 8)
                 Text(statusText)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(statusColor)
                 Spacer()
             }
 
             HStack(spacing: 10) {
                 Text(viewModel.connectedURL ?? "No server configured")
-                    .font(.system(size: 13, design: .monospaced))
+                    .font(.system(.footnote, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -63,7 +64,7 @@ struct SystemAbout: View {
                         urlCopyBounce += 1
                     } label: {
                         Image(systemName: "doc.on.clipboard")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.footnote.weight(.medium))
                             .foregroundStyle(Color.accentColor)
                             .symbolEffect(.bounce, value: urlCopyBounce)
                     }
@@ -145,7 +146,7 @@ struct SystemAbout: View {
                 Image(systemName: debugCopied ? "checkmark" : "doc.on.clipboard")
                 Text(debugCopied ? "Copied" : "Copy Debug Info")
             }
-            .font(.system(size: 14.5, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(Color.accentColor)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 13)
@@ -161,20 +162,33 @@ struct SystemAbout: View {
     // MARK: - Shared row/card building blocks
 
     private func infoRow(icon: String, label: String, value: String?) -> some View {
-        HStack(spacing: 12) {
+        let name = Text(label)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        let detail = Text(value ?? "-")
+            .font(.system(.subheadline, design: .monospaced, weight: .medium))
+            .foregroundStyle(.primary)
+
+        return HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 14, weight: .medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color.accentColor)
-                .frame(width: 20)
-            Text(label)
-                .font(.system(size: 14))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value ?? "-")
-                .font(.system(size: 14, weight: .medium, design: .monospaced))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
+                .frame(width: rowIconWidth)
+            // The value drops under its label once they no longer fit side by side
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    name
+                    Spacer()
+                    detail.lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    name
+                    detail
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func card<Content: View>(
@@ -182,7 +196,7 @@ struct SystemAbout: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.caption.weight(.semibold))
                 .tracking(0.6)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 10) {
