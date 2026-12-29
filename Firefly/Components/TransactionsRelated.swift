@@ -215,27 +215,9 @@ struct TransactionDayHeader: View {
     let day: TransactionDay
     @Environment(\.transactionListAccountID) private var accountID
 
-    private var title: String {
-        let calendar = Calendar.current
-        let date = day.id
-        if calendar.isDateInToday(date) {
-            return String(localized: "Today")
-        }
-        if calendar.isDateInYesterday(date) {
-            return String(localized: "Yesterday")
-        }
-        if let daysAgo = calendar.dateComponents([.day], from: date, to: .now).day, daysAgo < 7 {
-            return date.formatted(.dateTime.weekday(.wide))
-        }
-        if calendar.isDate(date, equalTo: .now, toGranularity: .year) {
-            return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        }
-        return date.formatted(date: .abbreviated, time: .omitted)
-    }
-
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title)
+            Text(relativeDayTitle(day.id))
             Spacer()
             if let total = day.netTotal(from: accountID), total.amount != 0 {
                 Text(signedAmountText(total.amount, symbol: total.symbol, decimalPlaces: total.decimalPlaces))
@@ -567,24 +549,13 @@ struct TransactionsRow: View {
         cloneLoading = false
     }
 
-    /// date formatter specific to this View
+    /// Worded like the day headings in the Transactions list
     private func formatDate(_ dateString: String?) -> String {
         guard let dateString = dateString,
               let date = CachedFormatters.iso8601.date(from: dateString) else {
-            return "Unknown Date"
+            return String(localized: "Unknown Date")
         }
-
-        let calendar = Calendar.current
-        let now = Date()
-
-        if calendar.isDate(date, equalTo: now, toGranularity: .day) {
-            return "Today"
-        }
-
-        if calendar.isDate(date, equalTo: now, toGranularity: .weekOfYear) {
-            return CachedFormatters.weekdayName.string(from: date)
-        }
-        return CachedFormatters.mediumDate.string(from: date)
+        return relativeDayTitle(date)
     }
 }
 

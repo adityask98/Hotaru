@@ -35,17 +35,6 @@ struct Settings: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    NavigationLink(destination: CategoriesView()) {
-                        SettingsLabel(title: "Categories", systemImage: "tray.full.fill", color: .orange)
-                    }
-                    NavigationLink {
-                        BudgetsView()
-                    } label: {
-                        SettingsLabel(title: "Budgets", systemImage: "chart.line.text.clipboard.fill", color: .green)
-                    }
-                }
-
                 Section("Appearance") {
                     NavigationLink(destination: ThemeView()) {
                         SettingsLabel(title: "Theme", systemImage: "paintpalette.fill", color: .pink)
@@ -129,7 +118,8 @@ struct Settings: View {
                         showTokenSheet = true
                     } label: {
                         SettingsLabel(title: "Credentials", systemImage: "key.horizontal.fill", color: .yellow)
-                            .foregroundStyle(.primary)
+                            // `.primary` alone would resolve against the button's accent tint
+                                .foregroundStyle(Color.primary)
                     }
                     Button {
                         Task { await settings.exportAllTransactions() }
@@ -145,7 +135,7 @@ struct Settings: View {
                                 ProgressView()
                             }
                         }
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.primary)
                         .contentShape(Rectangle())
                     }
                     .disabled(settings.isExportingTransactions)

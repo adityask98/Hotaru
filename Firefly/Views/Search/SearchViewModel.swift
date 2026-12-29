@@ -17,6 +17,12 @@ final class SearchViewModel {
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
 
+    /// True from the first keystroke until that text's results arrive, so the debounce
+    /// pause counts as searching too.
+    var isSearching: Bool {
+        !searchText.isEmpty && (searchText != searchDebouncedText || isLoading)
+    }
+
     private func scheduleDebounce() {
         debounceTask?.cancel()
         debounceTask = Task { [weak self] in
@@ -24,6 +30,9 @@ final class SearchViewModel {
             guard !Task.isCancelled, let self else { return }
             if searchDebouncedText != searchText {
                 searchDebouncedText = searchText
+                // Started here rather than from the view, so there's no frame where the
+                // debounce has finished but the search hasn't begun
+                search()
             }
         }
     }
@@ -34,6 +43,7 @@ final class SearchViewModel {
 
         if searchDebouncedText.isEmpty {
             searchResults = nil
+            isLoading = false
             return
         }
 

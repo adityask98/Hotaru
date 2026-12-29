@@ -4,6 +4,8 @@ struct TransactionDisplaySettings: View {
     @AppStorage(UserDefaultKeys.showSourceBalanceAfter) private var showSourceBalanceAfter = false
     @AppStorage(UserDefaultKeys.showDestinationBalanceAfter) private var showDestinationBalanceAfter = false
     @AppStorage(UserDefaultKeys.transactionRowSwipeActions) private var transactionRowSwipeActions = true
+    /// The icon's circle grows with its glyph
+    @ScaledMetric(relativeTo: .headline) private var iconSize: CGFloat = 40
 
     var body: some View {
         ScrollView {
@@ -44,18 +46,18 @@ struct TransactionDisplaySettings: View {
             ZStack {
                 Circle()
                     .fill(tint.opacity(0.12))
-                    .frame(width: 40, height: 40)
+                    .frame(width: iconSize, height: iconSize)
                 Image(systemName: icon)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.headline)
                     .foregroundStyle(tint)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(.primary)
                 Text(caption)
-                    .font(.system(size: 13))
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
             }
 

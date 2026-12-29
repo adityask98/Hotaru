@@ -3,7 +3,7 @@ import SwiftUI
 struct PrimaryButton: View {
     var icon: String?
     var label: String? = ""
-    var textSize: CGFloat = 16
+    var textStyle: Font.TextStyle = .callout
     var textWeight: Font.Weight = .semibold
     var textDesign: Font.Design = .rounded
     var color: Color = .accentColor
@@ -17,9 +17,6 @@ struct PrimaryButton: View {
     /// Shows a spinner and blocks further taps, without the greyed-out `disabled` look.
     var loading = false
     let action: () -> Void
-
-    /// Dynamic Type scale factor applied to the fixed text size
-    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
     var body: some View {
         Button(action: action) {
@@ -38,7 +35,7 @@ struct PrimaryButton: View {
                     Text(label).fixedSize(horizontal: true, vertical: false)
                 }
             }
-            .fontSize(textSize * typeScale, textWeight, design: textDesign)
+            .font(.system(textStyle, design: textDesign, weight: textWeight))
             .padding(.horizontal, 15)
             .foregroundStyle(textColor)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height, alignment: align)
