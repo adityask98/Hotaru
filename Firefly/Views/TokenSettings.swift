@@ -628,6 +628,10 @@ final class TokenSettingsViewModel {
         }
 
         token = trimmedToken
+
+        // The saved currency may belong to another server or user.
+        PrimaryCurrency.forget()
+        Task { _ = try? await fetchPrimaryCurrency() }
     }
 
     func loadCredentials() {

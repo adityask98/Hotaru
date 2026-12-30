@@ -8,31 +8,28 @@ nonisolated func formatAmount(_ amount: String, symbol: String?) -> String {
     return formatAmount(Decimal(doubleAmount), symbol: symbol)
 }
 
-nonisolated func formatAmount(_ amount: Decimal, symbol: String?) -> String {
-    let formatter = NumberFormatter()
-    formatter.numberStyle = .currency
-    formatter.currencySymbol = symbol ?? "¥"
-    return formatter.string(from: amount as NSNumber) ?? "Unknown Amount"
-}
+/// Formats an amount in its own currency. When the server didn't say which currency that is,
+/// Firefly's primary currency is used; with neither known, the number is shown without a symbol.
+///
+/// `decimalPlaces` is the currency's own (JPY has 0, most others 2). Without it the formatter
+/// falls back to the *device locale's* currency, which shows e.g. "¥1,234.00" for yen.
+nonisolated func formatAmount(_ amount: Decimal, symbol: String?, decimalPlaces: Int? = nil) -> String {
+    let primary = PrimaryCurrency.saved
+    let resolvedSymbol = symbol ?? primary?.symbol
+    // The primary currency's decimal places only apply to amounts in that currency.
+    let places = decimalPlaces ?? (resolvedSymbol == primary?.symbol ? primary?.decimalPlaces : nil)
 
-/// Formats an amount with an explicit number of fraction digits, as reported
-/// per-currency by the Firefly API (JPY has 0, most others 2). Without this the
-/// formatter falls back to the *device locale's* currency, which shows e.g.
-/// "¥1,234.00" for yen.
-nonisolated func formatAmount(_ amount: Decimal, symbol: String?, decimalPlaces: Int?) -> String {
     let formatter = NumberFormatter()
-    formatter.numberStyle = .currency
-    formatter.currencySymbol = symbol ?? "¥"
-    if let decimalPlaces {
-        formatter.minimumFractionDigits = decimalPlaces
-        formatter.maximumFractionDigits = decimalPlaces
+    if let resolvedSymbol {
+        formatter.numberStyle = .currency
+        formatter.currencySymbol = resolvedSymbol
+    } else {
+        formatter.numberStyle = .decimal
     }
-    return formatter.string(from: amount as NSNumber) ?? "Unknown Amount"
-}
-
-nonisolated func formatAmount(_ amount: Decimal) -> String {
-    let formatter = NumberFormatter()
-    formatter.numberStyle = .currency
+    if let places {
+        formatter.minimumFractionDigits = places
+        formatter.maximumFractionDigits = places
+    }
     return formatter.string(from: amount as NSNumber) ?? "Unknown Amount"
 }
 
@@ -161,49 +158,48 @@ func doThisAfter(_ seconds: Double, callback: @escaping () async -> Void) async 
     await callback()
 }
 
-/// Formats a raw (ungrouped) amount string with thousands separators for display,
-/// preserving in-progress decimal input (e.g. a trailing "." or partial fraction digits).
-func formatAmountForDisplay(_ raw: String) -> String {
-    guard !raw.isEmpty else { return raw }
+// Amounts are held and sent to the API as plain strings with a "." decimal separator
+// ("1234.5"). Only what's on screen follows the region's separators.
 
-    let hasTrailingDecimal = raw.hasSuffix(".")
+/// Formats a plain amount string for an amount field, preserving in-progress decimal input
+/// (e.g. a trailing separator or partial fraction digits).
+nonisolated func formatAmountForDisplay(_ raw: String, locale: Locale = .current) -> String {
     let parts = raw.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
-    let integerPart = String(parts[0])
-    let fractionPart = parts.count > 1 ? String(parts[1]) : nil
+    var integerPart = parts.first.map(String.init) ?? ""
 
-    let groupedInteger: String
-    if !integerPart.isEmpty, let intValue = Double(integerPart) {
+    if let value = Decimal(string: integerPart, locale: Locale(identifier: "en_US_POSIX")) {
         let formatter = NumberFormatter()
+        formatter.locale = locale
         formatter.numberStyle = .decimal
-        formatter.usesGroupingSeparator = true
-        formatter.groupingSeparator = ","
-        formatter.minimumFractionDigits = 0
         formatter.maximumFractionDigits = 0
-        groupedInteger = formatter.string(from: NSNumber(value: intValue)) ?? integerPart
-    } else {
-        groupedInteger = integerPart
+        integerPart = formatter.string(from: value as NSDecimalNumber) ?? integerPart
     }
 
-    if let fractionPart {
-        return groupedInteger + "." + fractionPart
-    } else if hasTrailingDecimal {
-        return groupedInteger + "."
-    } else {
-        return groupedInteger
+    guard parts.count > 1 else { return integerPart }
+    return integerPart + (locale.decimalSeparator ?? ".") + parts[1]
+}
+
+/// Turns what's in an amount field back into a plain amount string, dropping grouping separators.
+nonisolated func parseAmountInput(_ input: String, locale: Locale = .current) -> String {
+    let separator = locale.decimalSeparator ?? "."
+    var result = ""
+    for character in input {
+        if let digit = character.wholeNumberValue, digit < 10 {
+            result += String(digit)
+        } else if String(character) == separator, !result.contains(".") {
+            result += "."
+        }
     }
+    return result
 }
 
-/// Strips thousands separators from a displayed amount string back to the raw numeric string.
-func stripAmountGrouping(_ display: String) -> String {
-    display.replacingOccurrences(of: ",", with: "")
-}
-
-/// Formats amount number to a string with the appropriate decimal placement
-func formatAmountForTextField(_ amountString: String, decimalPlace: Int) -> String {
+/// Rounds an amount from the API to the currency's decimal places, as a plain amount string.
+nonisolated func formatAmountForTextField(_ amountString: String, decimalPlace: Int) -> String {
     guard let amount = Double(amountString) else {
         return ""
     }
     let formatter = NumberFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.numberStyle = .decimal
     formatter.minimumFractionDigits = 0
     formatter.maximumFractionDigits = decimalPlace

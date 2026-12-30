@@ -18,7 +18,6 @@ struct TransactionCreate: View {
     // Selections
     @State private var transactionDescription: String
     @State private var amount: String
-    @State private var displayAmount: String
     @State private var date: Date
     @State private var selectedCategory: String
     @State private var selectedBudgetID: String?
@@ -56,7 +55,6 @@ struct TransactionCreate: View {
                 decimalPlace: transaction.currencyDecimalPlaces ?? 2
             )
             _amount = State(initialValue: initialAmount)
-            _displayAmount = State(initialValue: formatAmountForDisplay(initialAmount))
             // Always use current date when cloning
             _date = State(initialValue: Date())
             _selectedCategory = State(initialValue: transaction.categoryName ?? "")
@@ -77,7 +75,6 @@ struct TransactionCreate: View {
             // Default values for new transaction
             _transactionDescription = State(initialValue: "")
             _amount = State(initialValue: "")
-            _displayAmount = State(initialValue: "")
             _date = State(initialValue: Date())
             _selectedCategory = State(initialValue: "")
             _selectedBudgetID = State(initialValue: nil)
@@ -101,19 +98,10 @@ struct TransactionCreate: View {
                         .pickerStyle(.segmented)
                         HStack {
                             Spacer()
-                            TextField("Amount", text: $displayAmount)
+                            AmountField(amount: $amount)
                                 .font(.largeTitle)
-                                .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.center)
                                 .focused($amountFieldFocused)
-                                .onChange(of: displayAmount) { _, newValue in
-                                    let raw = stripAmountGrouping(newValue)
-                                    amount = raw
-                                    let formatted = formatAmountForDisplay(raw)
-                                    if formatted != newValue {
-                                        displayAmount = formatted
-                                    }
-                                }
                             Spacer()
                         }
                         .padding(.vertical, 20)
@@ -424,6 +412,31 @@ struct TransactionCreate: View {
                 }
             )
         )
+    }
+}
+
+/// A decimal pad field that shows the amount with the region's separators while `amount`
+/// stays a plain "1234.5" string.
+struct AmountField: View {
+    @Binding var amount: String
+    @State private var text: String
+
+    init(amount: Binding<String>) {
+        _amount = amount
+        _text = State(initialValue: formatAmountForDisplay(amount.wrappedValue))
+    }
+
+    var body: some View {
+        TextField("Amount", text: $text)
+            .keyboardType(.decimalPad)
+            .onChange(of: text) { _, newValue in
+                let raw = parseAmountInput(newValue)
+                amount = raw
+                let formatted = formatAmountForDisplay(raw)
+                if formatted != newValue {
+                    text = formatted
+                }
+            }
     }
 }
 
