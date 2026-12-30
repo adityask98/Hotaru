@@ -4,7 +4,6 @@ struct AccountsView: View {
     @Environment(MenuViewModel.self) private var menuViewModel
     @State private var accounts = AccountsViewModel()
     @State private var chartStore = ChartOverviewStore()
-    @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
     @AppStorage("accountsBalanceChartExpanded") private var balanceChartExpanded = true
     @Namespace private var accountTransition
 
@@ -59,18 +58,6 @@ struct AccountsView: View {
             }
             .navigationTitle(Text("Accounts"))
             .transactionNavigationDestination()
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    // Persistent state, so a Toggle rather than a Button
-                    Toggle(
-                        "Hide Balances",
-                        systemImage: amountHidden ? "eye.slash" : "eye",
-                        isOn: $amountHidden.animation(.snappy)
-                    )
-                    .toggleStyle(.button)
-                    .contentTransition(.symbolEffect(.replace))
-                }
-            }
             .scrollBounceBehavior(.always)
             .refreshable {
                 await accounts.fetchAccounts()
@@ -151,6 +138,7 @@ struct AccountItem: View {
     /// Fixed card width for horizontal strips (Home). `nil` fills the grid column.
     var fixedWidth: CGFloat?
     @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
+    @State private var isPeeking = false
 
     /// Source/destination pairing key for the zoom transition. Falls back to the
     /// account name so two accounts never share an id if the API omits one.
@@ -179,13 +167,13 @@ struct AccountItem: View {
                         .foregroundStyle(.tertiary)
                 }
 
-                Text(balanceText)
+                // Tapping opens the account, so a peek comes from the context menu instead
+                BalanceText(text: balanceText, tapToPeek: false, isPeeking: isPeeking)
                     .font(.title2)
                     .fontWeight(.semibold)
                     .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
-                    .redacted(reason: amountHidden ? .placeholder : [])
                     .contentTransition(.numericText())
                     .animation(.default, value: account.attributes?.currentBalance)
 
@@ -211,10 +199,19 @@ struct AccountItem: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            if amountHidden {
+                Button("Show Balance", systemImage: "eye") { isPeeking = true }
+            }
             if let accountID = account.id {
                 WebviewButton(url: WebviewPaths.account(accountID))
             }
         }
+        .task(id: isPeeking) {
+            guard isPeeking else { return }
+            try? await Task.sleep(for: BalanceText.peekDuration)
+            isPeeking = false
+        }
+        .onChange(of: amountHidden) { isPeeking = false }
     }
 
     private var balanceText: String {
@@ -230,7 +227,6 @@ struct AccountItem: View {
 /// Net worth across every account that counts towards it, one line per currency.
 struct NetWorthHeader: View {
     let totals: [NetWorthTotal]
-    @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -238,19 +234,26 @@ struct NetWorthHeader: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             ForEach(totals) { total in
-                Text(formatAmount(total.amount, symbol: total.symbol, decimalPlaces: total.decimalPlaces))
+                HStack(spacing: 10) {
+                    BalanceText(
+                        text: formatAmount(total.amount, symbol: total.symbol, decimalPlaces: total.decimalPlaces)
+                    )
                     .font(.largeTitle.weight(.bold))
                     .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
-                    .redacted(reason: amountHidden ? .placeholder : [])
                     .contentTransition(.numericText())
                     .animation(.default, value: total.amount)
+
+                    // One eye hides everything, so further currencies don't repeat it
+                    if total.id == totals.first?.id {
+                        HideBalancesButton()
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
-        .accessibilityElement(children: .combine)
     }
 }
 
