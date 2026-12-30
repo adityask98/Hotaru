@@ -84,6 +84,13 @@ struct FireflyApp: App {
                 .onAppear {
                     appDelegate.menuViewModel = menuViewModel
                 }
+                // At launch and on each return, in case it was changed in Firefly III.
+                // Failure keeps the saved one.
+                .task(id: scenePhase == .active) {
+                    if scenePhase == .active {
+                        _ = try? await fetchPrimaryCurrency()
+                    }
+                }
         }.onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:

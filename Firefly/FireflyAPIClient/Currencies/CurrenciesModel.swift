@@ -31,8 +31,32 @@ struct CurrencyAttributes: Codable {
     }
 }
 
-/// Fetches the administration's primary currency, used to decide which of the
-/// summary's per-currency figures leads the dashboard.
+// MARK: - PrimaryCurrency
+
+/// The primary currency as last reported by the server, kept on the device so amounts
+/// without a currency of their own can be formatted at launch, offline and from Shortcuts.
+nonisolated struct PrimaryCurrency: Codable {
+    let symbol: String
+    let decimalPlaces: Int?
+
+    static var saved: PrimaryCurrency? {
+        UserDefaults.standard.data(forKey: UserDefaultKeys.primaryCurrency)
+            .flatMap { try? JSONDecoder().decode(PrimaryCurrency.self, from: $0) }
+    }
+
+    static func save(_ currency: PrimaryCurrency) {
+        guard let data = try? JSONEncoder().encode(currency) else { return }
+        UserDefaults.standard.set(data, forKey: UserDefaultKeys.primaryCurrency)
+    }
+
+    /// Call when the server or account changes, so the old one's currency isn't shown.
+    static func forget() {
+        UserDefaults.standard.removeObject(forKey: UserDefaultKeys.primaryCurrency)
+    }
+}
+
+/// Fetches the administration's primary currency and remembers it. Used as the fallback
+/// currency for amounts, and to decide which of the summary's figures leads the dashboard.
 ///
 /// Firefly III renamed this endpoint from `/currencies/default` to
 /// `/currencies/primary` in 6.3 (6.7 lists `/default` again as an alias). The
@@ -40,12 +64,18 @@ struct CurrencyAttributes: Codable {
 /// rename. Callers should
 /// treat a failure here as non-fatal — the dashboard falls back to the busiest
 /// currency in the summary.
+@discardableResult
 func fetchPrimaryCurrency() async throws -> CurrencyAttributes? {
+    let currency: CurrencyAttributes?
     do {
-        return try await fetchCurrency(at: CurrenciesApiPaths.primary)
+        currency = try await fetchCurrency(at: CurrenciesApiPaths.primary)
     } catch CurrenciesError.invalidResponse {
-        return try await fetchCurrency(at: CurrenciesApiPaths.legacyDefault)
+        currency = try await fetchCurrency(at: CurrenciesApiPaths.legacyDefault)
     }
+    if let symbol = currency?.symbol {
+        PrimaryCurrency.save(PrimaryCurrency(symbol: symbol, decimalPlaces: currency?.decimalPlaces))
+    }
+    return currency
 }
 
 private func fetchCurrency(at path: String) async throws -> CurrencyAttributes? {

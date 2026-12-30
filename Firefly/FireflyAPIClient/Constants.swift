@@ -20,6 +20,8 @@ enum UserDefaultKeys {
     static let minimizeTabBarOnScroll = "MinimizeTabBarOnScroll"
     /// Tab bar shows icons only. Defaults to off.
     static let hideTabTitles = "HideTabTitles"
+    /// The server's primary currency, saved for formatting; see `PrimaryCurrency`.
+    nonisolated static let primaryCurrency = "PrimaryCurrency"
     /// Swipe-to-edit/delete on transaction rows. Defaults to on.
     static let transactionRowSwipeActions = "TransactionRowSwipeActions"
 }

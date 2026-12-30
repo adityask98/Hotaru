@@ -108,18 +108,16 @@ struct TransactionEdit: View {
                                 }
                             )
                         )
-                        TextField(
-                            "Amount",
-                            text: Binding(
+                        AmountField(
+                            amount: Binding(
                                 get: {
                                     transaction.amount ?? ""
                                 },
                                 set: { newValue in
-                                    let amount = "\(newValue)"
-                                    postTransactionData.transactions?[index].amount = amount
+                                    postTransactionData.transactions?[index].amount = newValue
                                 }
                             )
-                        ).keyboardType(.decimalPad)
+                        )
 
                         switch transaction.type {
                         case "withdrawal":
