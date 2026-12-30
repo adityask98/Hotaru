@@ -4,7 +4,6 @@ struct AccountDetail: View {
     let account: AccountsDatum
     @State private var viewModel: AccountDetailViewModel
     @State private var chartStore = ChartOverviewStore()
-    @AppStorage(UserDefaultKeys.amountHidden) private var amountHidden = false
 
     init(account: AccountsDatum) {
         self.account = account
@@ -45,12 +44,11 @@ struct AccountDetail: View {
                 Text("Current Balance")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Text(balanceText)
+                BalanceText(text: balanceText)
                     .font(.largeTitle.weight(.bold))
                     .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
-                    .redacted(reason: amountHidden ? .placeholder : [])
 
                 AccountBalanceChart(
                     store: chartStore,

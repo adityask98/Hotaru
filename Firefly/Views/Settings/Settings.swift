@@ -31,6 +31,7 @@ struct Settings: View {
     @AppStorage(UserDefaultKeys.writeLocationToNotes) private var writeLocationToNotes = false
     @AppStorage(UserDefaultKeys.minimizeTabBarOnScroll) private var minimizeTabBarOnScroll = true
     @AppStorage(UserDefaultKeys.hideTabTitles) private var hideTabTitles = false
+    @AppStorage(UserDefaultKeys.hideBalancesOnOpen) private var hideBalancesOnOpen = false
 
     var body: some View {
         NavigationStack {
@@ -48,6 +49,19 @@ struct Settings: View {
                     Toggle(isOn: $hideTabTitles) {
                         SettingsLabel(title: "Hide tab titles", systemImage: "textformat", color: .teal)
                     }
+                }
+
+                Section {
+                    Toggle(isOn: $hideBalancesOnOpen) {
+                        SettingsLabel(title: "Hide balances on open", systemImage: "eye.slash.fill", color: .indigo)
+                    }
+                } header: {
+                    Text("Privacy")
+                } footer: {
+                    Text("""
+                    Hides balances every time you open Hotaru, until you tap the eye on Home or \
+                    Accounts. The app switcher never shows balances.
+                    """)
                 }
 
                 Section {

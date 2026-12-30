@@ -62,6 +62,17 @@ struct FireflyApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(UserDefaultKeys.selectedTheme) private var selectedTheme: ThemeMode = .system
 
+    init() {
+        Self.hideBalancesIfNeeded()
+    }
+
+    /// Runs at launch and on leaving the app, so balances are already hidden when it's opened.
+    private static func hideBalancesIfNeeded() {
+        if UserDefaults.standard.bool(forKey: UserDefaultKeys.hideBalancesOnOpen) {
+            UserDefaults.standard.set(true, forKey: UserDefaultKeys.amountHidden)
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -83,6 +94,7 @@ struct FireflyApp: App {
                 // Commit any pending delete so it isn't lost if the app is killed
                 pendingDeleteManager.commitNow()
                 updateShortcutItems()
+                Self.hideBalancesIfNeeded()
             @unknown default:
                 break
             }

@@ -12,8 +12,10 @@ enum UserDefaultKeys {
     static let showDestinationBalanceAfter = "ShowDestinationBalanceAfter"
     static let attachLocationToTransactions = "AttachLocationToTransactions"
     static let writeLocationToNotes = "WriteLocationToNotes"
-    /// "Hide balances" toggle on the Accounts tab; read by every view that shows a balance.
+    /// The eye button on Home and Accounts; read by every view that shows a balance.
     static let amountHidden = "amountHidden"
+    /// Turns `amountHidden` on whenever the app is opened. Defaults to off.
+    static let hideBalancesOnOpen = "HideBalancesOnOpen"
     /// Tab bar shrinks while scrolling down (iOS 26). Defaults to on.
     static let minimizeTabBarOnScroll = "MinimizeTabBarOnScroll"
     /// Tab bar shows icons only. Defaults to off.

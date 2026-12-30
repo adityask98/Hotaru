@@ -461,6 +461,8 @@ private struct MetricTile: View {
     let value: String
     let color: Color
     var caption: String?
+    /// An account's balance, so it's hidden along with the others.
+    var isBalance = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -468,11 +470,17 @@ private struct MetricTile: View {
             Text(title)
                 .font(.subheadline)
                 .lineLimit(1)
-            Text(value)
-                .font(.system(.title3, design: .rounded).weight(.semibold))
-                .foregroundStyle(color.readable(in: colorScheme))
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
+            Group {
+                if isBalance {
+                    BalanceText(text: value, color: color.readable(in: colorScheme))
+                } else {
+                    Text(value)
+                }
+            }
+            .font(.system(.title3, design: .rounded).weight(.semibold))
+            .foregroundStyle(color.readable(in: colorScheme))
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
             if let caption {
                 Text(caption)
                     .font(.caption)
@@ -501,13 +509,14 @@ private struct TransactionMetricsCard: View {
         let title: String
         let value: String
         let color: Color
+        let isBalance: Bool
     }
 
     private var metrics: [Metric] {
         var result: [Metric] = []
-        func add(_ id: String, _ title: String, _ value: String?, _ color: Color) {
+        func add(_ id: String, _ title: String, _ value: String?, _ color: Color, isBalance: Bool = false) {
             guard let value, !value.isEmpty else { return }
-            result.append(Metric(id: id, title: title, value: value, color: color))
+            result.append(Metric(id: id, title: title, value: value, color: color, isBalance: isBalance))
         }
         func money(_ raw: String?) -> String? {
             raw.flatMap { Decimal(string: $0) }.map {
@@ -524,10 +533,12 @@ private struct TransactionMetricsCard: View {
             add("bill", String(localized: "Bill"), first?.billName, .mint)
         }
         if showSourceBalanceAfter, let name = first?.sourceName {
-            add("sourceAfter", String(localized: "\(name) After"), money(first?.sourceBalanceAfter), .green)
+            let balance = money(first?.sourceBalanceAfter)
+            add("sourceAfter", String(localized: "\(name) After"), balance, .green, isBalance: true)
         }
         if showDestinationBalanceAfter, let name = first?.destinationName {
-            add("destinationAfter", String(localized: "\(name) After"), money(first?.destinationBalanceAfter), .blue)
+            let balance = money(first?.destinationBalanceAfter)
+            add("destinationAfter", String(localized: "\(name) After"), balance, .blue, isBalance: true)
         }
         return result
     }
@@ -539,7 +550,9 @@ private struct TransactionMetricsCard: View {
             spacing: 18
         ) {
             ForEach(metrics) { metric in
-                MetricTile(title: metric.title, value: metric.value, color: metric.color)
+                MetricTile(
+                    title: metric.title, value: metric.value, color: metric.color, isBalance: metric.isBalance
+                )
             }
         }
         .padding(CardStyle.padding)

@@ -19,6 +19,10 @@ struct HomeSummaryCard: View {
                 if let primary = primarySummary(in: summaries) {
                     VStack(alignment: .leading, spacing: 16) {
                         SummaryPrimaryFigures(summary: primary)
+                            // In line with the "Spent" and "Earned" labels
+                                .overlay(alignment: .topTrailing) {
+                                    HideBalancesButton()
+                                }
 
                         let others = summaries.filter { $0.currencyCode != primary.currencyCode }
                         if !others.isEmpty {
@@ -79,9 +83,12 @@ private struct SummaryPrimaryFigures: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text(signedText(net, summary: summary))
-                        .font(.headline)
-                        .foregroundStyle(net < 0 ? Color.red : Color.green)
+                    BalanceText(
+                        text: signedText(net, summary: summary),
+                        color: net < 0 ? .red : .green,
+                        alignment: .trailing
+                    )
+                    .font(.headline)
                 }
             }
 
@@ -93,9 +100,12 @@ private struct SummaryPrimaryFigures: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text(amountText(left, summary: summary))
-                        .font(.headline)
-                        .foregroundStyle(left < 0 ? Color.red : Color.primary)
+                    BalanceText(
+                        text: amountText(left, summary: summary),
+                        color: left < 0 ? .red : .primary,
+                        alignment: .trailing
+                    )
+                    .font(.headline)
                 }
             }
         }
@@ -115,10 +125,9 @@ private struct SummaryFigure: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(.secondary)
                 .tracking(0.4)
-            Text(amount.map { amountText($0, summary: summary) } ?? "—")
+            BalanceText(text: amount.map { amountText($0, summary: summary) } ?? "—", color: tint)
                 .font(.title2)
                 .fontWeight(.bold)
-                .foregroundStyle(tint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
@@ -139,14 +148,12 @@ private struct SummaryCurrencyRow: View {
                 .foregroundStyle(.secondary)
             Spacer()
             if let spent = summary.spentMagnitude {
-                Text("−\(amountText(spent, summary: summary))")
+                BalanceText(text: "−\(amountText(spent, summary: summary))", color: .red, alignment: .trailing)
                     .font(.subheadline)
-                    .foregroundStyle(.red)
             }
             if let earned = summary.earned, earned != 0 {
-                Text("+\(amountText(abs(earned), summary: summary))")
+                BalanceText(text: "+\(amountText(abs(earned), summary: summary))", color: .green, alignment: .trailing)
                     .font(.subheadline)
-                    .foregroundStyle(.green)
             }
         }
     }

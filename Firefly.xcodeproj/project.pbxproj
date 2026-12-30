@@ -42,6 +42,7 @@
 		486E1D862C359E450038BB4F /* BackgroundMaterial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 486E1D852C359E450038BB4F /* BackgroundMaterial.swift */; };
 		487DA5D42EA4D218006F279E /* SafariHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 487DA5D32EA4D218006F279E /* SafariHelper.swift */; };
 		48831AE52C70BFAA005DBBF4 /* TransactionEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48831AE42C70BFAA005DBBF4 /* TransactionEdit.swift */; };
+		48CA4D01A1B0000000000002 /* BalancePrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48CA4D01A1B0000000000001 /* BalancePrivacy.swift */; };
 		48831AE82C71E724005DBBF4 /* PrimaryButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48831AE72C71E724005DBBF4 /* PrimaryButton.swift */; };
 		4890B2762C4643120032BE86 /* Loading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4890B2752C4643120032BE86 /* Loading.swift */; };
 		4890B2782C56141F0032BE86 /* TransactionDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4890B2772C56141F0032BE86 /* TransactionDetailViewModel.swift */; };
@@ -119,6 +120,7 @@
 		486E1D852C359E450038BB4F /* BackgroundMaterial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundMaterial.swift; sourceTree = "<group>"; };
 		487DA5D32EA4D218006F279E /* SafariHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariHelper.swift; sourceTree = "<group>"; };
 		48831AE42C70BFAA005DBBF4 /* TransactionEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionEdit.swift; sourceTree = "<group>"; };
+		48CA4D01A1B0000000000001 /* BalancePrivacy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BalancePrivacy.swift; sourceTree = "<group>"; };
 		48831AE72C71E724005DBBF4 /* PrimaryButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimaryButton.swift; sourceTree = "<group>"; };
 		4890B2752C4643120032BE86 /* Loading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Loading.swift; sourceTree = "<group>"; };
 		4890B2772C56141F0032BE86 /* TransactionDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionDetailViewModel.swift; sourceTree = "<group>"; };
@@ -359,6 +361,7 @@
 			isa = PBXGroup;
 			children = (
 				48831AE72C71E724005DBBF4 /* PrimaryButton.swift */,
+				48CA4D01A1B0000000000001 /* BalancePrivacy.swift */,
 				48177F5E2DD0499C00358BC8 /* FloatingButton.swift */,
 				48CA4D012F10000000AA0001 /* Card.swift */,
 				48985AD32DE5EBFF00F79BC9 /* TransactionsRelated.swift */,
@@ -686,6 +689,7 @@
 				48E1FD102DF9D1A000ED5B7B /* CategoriesViewModel.swift in Sources */,
 				248A2558D73BF2EB6D0BB63B /* AccountBalanceChart.swift in Sources */,
 				48831AE82C71E724005DBBF4 /* PrimaryButton.swift in Sources */,
+				48CA4D01A1B0000000000002 /* BalancePrivacy.swift in Sources */,
 				48E9195B2AE2C1E60074B904 /* Constants.swift in Sources */,
 				48F5A0182EE5C2A200344337 /* CategoriesBarChart.swift in Sources */,
 				48177F612DD04BD000358BC8 /* SearchPage.swift in Sources */,

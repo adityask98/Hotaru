@@ -216,9 +216,13 @@ struct AccountBalanceChart: View {
                     HStack {
                         Text(point.account).font(.subheadline)
                         Spacer()
-                        Text(formatCurrency(amount: point.value, code: point.currencyCode))
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
+                        BalanceText(
+                            text: formatCurrency(amount: point.value, code: point.currencyCode),
+                            alignment: .trailing,
+                            tapToPeek: false
+                        )
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
                     }
                 }
             }
@@ -282,6 +286,9 @@ private struct BalanceChartStyle: ViewModifier {
     @Binding var selectedDate: Date?
     let height: CGFloat
     var showsLegend = true
+    /// The line's shape stays while balances are hidden; the amounts on its axis don't.
+    @BalancesConcealed private var concealed
+    @ScaledMetric(relativeTo: .caption2) private var axisLabelWidth: CGFloat = 34
 
     func body(content: Content) -> some View {
         content
@@ -298,8 +305,10 @@ private struct BalanceChartStyle: ViewModifier {
                     AxisGridLine()
                     AxisValueLabel {
                         if let doubleValue = value.as(Double.self) {
-                            Text(formatAxisValue(doubleValue))
+                            Text(concealed ? "•••" : formatAxisValue(doubleValue))
                                 .font(.caption2)
+                                // Same width either way, so hiding doesn't shift the chart
+                                .frame(minWidth: axisLabelWidth, alignment: .trailing)
                         }
                     }
                 }
@@ -307,6 +316,8 @@ private struct BalanceChartStyle: ViewModifier {
             .chartLegend(showsLegend ? .visible : .hidden)
             .chartLegend(position: .bottom, spacing: 16)
             .frame(height: height)
+            // VoiceOver would otherwise read out every point's amount
+            .accessibilityHidden(concealed)
     }
 
     private func formatAxisValue(_ value: Double) -> String {
