@@ -1,9 +1,22 @@
 import Foundation
 
-enum TransactionsModelError: Error {
+enum TransactionsModelError: LocalizedError {
     case invalidURL
     case invalidResponse(statusCode: Int?)
     case invalidData
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL:
+            return String(localized: "The server address isn't valid.")
+        case .invalidResponse(let statusCode?):
+            return String(localized: "The server responded with error \(statusCode).")
+        case .invalidResponse(nil):
+            return String(localized: "The server didn't respond as expected.")
+        case .invalidData:
+            return String(localized: "The server's response couldn't be read.")
+        }
+    }
 }
 
 enum TransactionTypes: String, CaseIterable, Identifiable {
@@ -30,6 +43,9 @@ enum TransactionTypes: String, CaseIterable, Identifiable {
         switch self {
         case .opening_balance:
             return "Opening Balance"
+        case .deposit:
+            // What the Add sheet and transaction page call it
+            return TransactionType.income.displayName
         default:
             return rawValue.capitalized
         }

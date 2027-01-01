@@ -1,7 +1,41 @@
 import Foundation
 
-enum TransactionPostError: Error {
-    case invalidResponse
+enum TransactionPostError: LocalizedError {
+    /// The server answered but didn't accept the request; `reason` is its explanation, if any.
+    case rejected(reason: String?, statusCode: Int?)
+
+    /// Throws with the server's explanation unless it answered with `expected`.
+    static func check(_ response: URLResponse, data: Data, expected: Int = 200) throws {
+        let statusCode = (response as? HTTPURLResponse)?.statusCode
+        guard statusCode == expected else {
+            let body = try? JSONDecoder().decode(ServerErrorResponse.self, from: data)
+            throw TransactionPostError.rejected(reason: body?.reason, statusCode: statusCode)
+        }
+    }
+
+    var errorDescription: String? {
+        switch self {
+        case .rejected(let reason?, _):
+            return reason
+        case .rejected(nil, let statusCode?):
+            return String(localized: "The server didn't accept the transaction (error \(statusCode)).")
+        case .rejected(nil, nil):
+            return String(localized: "The server didn't accept the transaction.")
+        }
+    }
+}
+
+/// Firefly's error body: a summary and, for validation errors, messages per field.
+private nonisolated struct ServerErrorResponse: Decodable {
+    let message: String?
+    let errors: [String: [String]]?
+
+    /// The field messages without repeats (a bad account is reported for both its ID and its
+    /// name), else the summary.
+    var reason: String? {
+        let details = Set((errors ?? [:]).values.joined()).sorted()
+        return details.isEmpty ? message : details.joined(separator: "\n")
+    }
 }
 
 /// Creates a transaction.
@@ -18,7 +52,8 @@ func postTransaction(
         date: CachedFormatters.iso8601.string(from: date),
         amount: amount,
         description: description,
-        budgetID: budgetID,
+        // Left out rather than sent as null when there isn't one
+        budgetID: budgetID.map(Optional.some),
         categoryName: category,
         sourceID: sourceAccount.id,
         sourceName: sourceAccount.name,
@@ -38,10 +73,8 @@ func postTransaction(
     let encoder = JSONEncoder()
     let data = try encoder.encode(transaction)
     request.httpBody = data
-    let (_, response) = try await AppNetworking.session.data(for: request)
-    guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
-        throw TransactionPostError.invalidResponse
-    }
+    let (body, response) = try await AppNetworking.session.data(for: request)
+    try TransactionPostError.check(response, data: body)
 }
 
 func editTransaction(transactionData: PostTransaction, transactionID: String) async throws {
@@ -51,20 +84,16 @@ func editTransaction(transactionData: PostTransaction, transactionID: String) as
     let encoder = JSONEncoder()
     let data = try encoder.encode(transactionData)
     request.httpBody = data
-    let (_, response) = try await AppNetworking.session.data(for: request)
-    guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
-        throw TransactionPostError.invalidResponse
-    }
+    let (body, response) = try await AppNetworking.session.data(for: request)
+    try TransactionPostError.check(response, data: body)
 }
 
 func deleteTransaction(transactionID: String) async throws {
     let request = try RequestBuilder(
         apiURL: ApiPaths.transaction(transactionID), httpMethod: "DELETE"
     )
-    let (_, response) = try await AppNetworking.session.data(for: request)
-    guard let response = response as? HTTPURLResponse, response.statusCode == 204 else {
-        throw TransactionPostError.invalidResponse
-    }
+    let (body, response) = try await AppNetworking.session.data(for: request)
+    try TransactionPostError.check(response, data: body, expected: 204)
 }
 
 func convertTransactionType(type: String) -> String {

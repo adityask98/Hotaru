@@ -48,6 +48,11 @@ struct TransactionDetail: View {
                     LoadingSpinner()
                 } else if let transaction = loadedTransaction {
                     TransactionBodyView(transaction: transaction)
+                } else if viewModel.isDeleted {
+                    ContentUnavailableView(
+                        "Transaction Deleted", systemImage: "trash",
+                        description: Text("This transaction is no longer on your Firefly III server.")
+                    )
                 } else if let message = viewModel.errorMessage {
                     ErrorStateView(message: message) {
                         Task { await viewModel.fetchTransaction() }
@@ -388,7 +393,8 @@ private struct HeroFacts: View {
     var body: some View {
         HStack(alignment: .top, spacing: 24) {
             fact(
-                value: (first?.type ?? "unknown").capitalized,
+                value: TransactionType(apiType: first?.type)?.displayName
+                    ?? (first?.type ?? "unknown").capitalized,
                 caption: "Type",
                 systemImage: transactionTypeSymbol(first?.type ?? "unknown"),
                 tint: typeColor

@@ -193,6 +193,20 @@ nonisolated func parseAmountInput(_ input: String, locale: Locale = .current) ->
     return result
 }
 
+/// How many decimals a plain amount string has, not counting trailing zeros.
+nonisolated func amountDecimalPlaces(_ raw: String) -> Int {
+    let parts = raw.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+    guard parts.count > 1 else { return 0 }
+    return parts[1].reversed().drop { $0 == "0" }.count
+}
+
+/// Cuts a plain amount string to `places` decimals, dropping the separator when there are none.
+nonisolated func limitAmountDecimals(_ raw: String, to places: Int?) -> String {
+    let parts = raw.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+    guard let places, parts.count > 1 else { return raw }
+    return places == 0 ? String(parts[0]) : "\(parts[0]).\(parts[1].prefix(places))"
+}
+
 /// Rounds an amount from the API to the currency's decimal places, as a plain amount string.
 nonisolated func formatAmountForTextField(_ amountString: String, decimalPlace: Int) -> String {
     guard let amount = Double(amountString) else {

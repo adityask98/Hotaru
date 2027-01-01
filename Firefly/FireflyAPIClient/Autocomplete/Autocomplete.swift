@@ -8,6 +8,10 @@ enum AutocompleteError: Error {
     case common
 }
 
+/// These endpoints cap results at a small server default unless `limit` is given, which
+/// would silently hide items in the pickers.
+let autocompleteListLimit = 1_000
+
 func fetchAutocomplete<T: Codable>(for path: String) async throws -> T {
     let request = try RequestBuilder(apiURL: path)
 
