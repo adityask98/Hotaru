@@ -1,22 +1,20 @@
-import AlertToast
 import SwiftUI
+import UIKit
 
 struct TransactionEdit: View {
-    @Environment(\.dismiss) var dismiss
-    @State var transactionData: TransactionsDatum
-    @State var postTransactionData: PostTransaction
+    @Environment(\.dismiss) private var dismiss
+    private let transactionData: TransactionsDatum
+    @State private var postTransactionData: PostTransaction
+    /// The form as it opened, to tell whether anything has been changed.
+    @State private var originalPostData: PostTransaction
 
     // Autocomplete
-    @State private var categories = ["Default"]
-    @State private var descriptions = AutoTransactions()
+    @State private var categories: [String] = []
     @State private var accounts = AutoAccounts()
     @State private var budgets = AutoBudget()
 
-    // Toasts and UIControllers
-    @State private var submitLoading = false
-    @State private var showToast = false
-    @State private var toastParams = AlertToast(displayMode: .alert, type: .regular)
-    @State private var autocompleteLoading = true
+    @State private var isSaving = false
+    @State private var saveError: String?
 
     @AppStorage(UserDefaultKeys.writeLocationToNotes) private var writeLocationToNotes = false
 
@@ -30,53 +28,92 @@ struct TransactionEdit: View {
     @State private var removedLocations: Set<Int> = []
 
     init(transactionData: TransactionsDatum) {
-        _transactionData = State(initialValue: transactionData)
+        self.transactionData = transactionData
         _locations = State(
             initialValue: (transactionData.attributes?.transactions ?? []).map {
                 TransactionLocation.resolve(for: $0)
             }
         )
-        _postTransactionData = State(
-            initialValue: PostTransaction(
-                errorIfDuplicateHash: true, applyRules: true, fireWebhooks: true,
-                groupTitle: transactionData.attributes?.groupTitle,
-                transactions: transactionData.attributes?.transactions?.map { transaction in
-                    var element = PostTransactionElement(
-                        transactionJournalID: transaction.transactionJournalID,
-                        type: transaction.type?.lowercased(),
-                        date: transaction.date,
-                        amount: formatAmountForTextField(
-                            transaction.amount ?? "0",
-                            decimalPlace: transaction.currencyDecimalPlaces ?? 0
-                        ),
-                        description: transaction.description,
-                        categoryID: transaction.categoryID,
-                        categoryName: transaction.categoryName,
-                        sourceID: transaction.sourceID,
-                        sourceName: transaction.sourceName,
-                        destinationID: transaction.destinationID,
-                        destinationName: transaction.destinationName,
-                        // Hide our own marker from the notes editor; it's restored on save if
-                        // `writeLocationToNotes` is on.
-                        notes: TransactionLocation.strip(from: transaction.notes)
-                    )
+        let postData = PostTransaction(
+            errorIfDuplicateHash: true, applyRules: true, fireWebhooks: true,
+            groupTitle: transactionData.attributes?.groupTitle,
+            transactions: transactionData.attributes?.transactions?.map(Self.element(for:))
+        )
+        _postTransactionData = State(initialValue: postData)
+        _originalPostData = State(initialValue: postData)
+    }
 
-                    // Echo back the native location with the server's own zoom. Failing that, send
-                    // the notes marker's location as native fields so an edit upgrades the
-                    // transaction — PUT stores these on Firefly 6.7.0+ and is ignored before that.
-                    if let native = TransactionLocation.fromNativeFields(transaction) {
-                        native.apply(to: &element, zoomLevel: transaction.zoomLevel)
-                    } else {
-                        TransactionLocation.parse(from: transaction.notes)?.apply(to: &element)
-                    }
+    private static func element(for transaction: TransactionsTransaction) -> PostTransactionElement {
+        var element = PostTransactionElement(
+            transactionJournalID: transaction.transactionJournalID,
+            type: transaction.type?.lowercased(),
+            date: transaction.date,
+            amount: formatAmountForTextField(
+                transaction.amount ?? "0",
+                decimalPlace: transaction.currencyDecimalPlaces ?? 2
+            ),
+            description: transaction.description,
+            // Left out rather than sent as null when there isn't one
+            budgetID: transaction.budgetID.map(Optional.some),
+            categoryID: transaction.categoryID,
+            categoryName: transaction.categoryName,
+            sourceID: transaction.sourceID,
+            sourceName: transaction.sourceName,
+            destinationID: transaction.destinationID,
+            destinationName: transaction.destinationName,
+            // Hide our own marker from the notes editor; it's restored on save if
+            // `writeLocationToNotes` is on.
+            notes: TransactionLocation.strip(from: transaction.notes)
+        )
 
-                    return element
-                }
-            )
+        // Echo back the native location with the server's own zoom. Failing that, send
+        // the notes marker's location as native fields so an edit upgrades the
+        // transaction — PUT stores these on Firefly 6.7.0+ and is ignored before that.
+        if let native = TransactionLocation.fromNativeFields(transaction) {
+            native.apply(to: &element, zoomLevel: transaction.zoomLevel)
+        } else {
+            TransactionLocation.parse(from: transaction.notes)?.apply(to: &element)
+        }
+
+        return element
+    }
+
+    private var splits: [PostTransactionElement] {
+        postTransactionData.transactions ?? []
+    }
+
+    private var originals: [TransactionsTransaction] {
+        transactionData.attributes?.transactions ?? []
+    }
+
+    private var hasChanges: Bool {
+        postTransactionData != originalPostData || !removedLocations.isEmpty
+    }
+
+    private func problem(at index: Int) -> String? {
+        let split = splits[index]
+        return transactionFormProblem(
+            type: TransactionType(apiType: split.type), amount: split.amount ?? "",
+            decimalPlaces: currency(at: index).decimalPlaces, description: split.description ?? "",
+            sourceID: split.sourceID ?? "", destinationID: split.destinationID ?? ""
         )
     }
 
-    var transactionTypes = ["Expenses", "Income", "Transfer"]
+    /// The transaction's own currency, or the newly picked account's once that's been changed.
+    private func currency(at index: Int) -> AmountCurrency {
+        let split = splits[index]
+        let original = index < originals.count ? originals[index] : nil
+        let isIncome = split.type == TransactionType.income.apiType
+        let accountID = isIncome ? split.destinationID : split.sourceID
+
+        if accountID != (isIncome ? original?.destinationID : original?.sourceID),
+           let account = accounts.first(where: { $0.id == accountID }) {
+            return account.amountCurrency
+        }
+        return AmountCurrency(
+            symbol: original?.currencySymbol, decimalPlaces: original?.currencyDecimalPlaces
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -86,227 +123,156 @@ struct TransactionEdit: View {
                         TextField(
                             "Group Title",
                             text: Binding(
-                                get: {
-                                    postTransactionData.groupTitle ?? ""
-                                },
-                                set: { newValue in
-                                    postTransactionData.groupTitle = newValue
-                                }
+                                get: { postTransactionData.groupTitle ?? "" },
+                                set: { postTransactionData.groupTitle = $0 }
                             )
                         )
                     }
                 }
-                ForEach(Array(postTransactionData.transactions!.enumerated()), id: \.offset) {
-                    index, transaction in
-                    Section {
-                        DescriptionInput(
-                            bindingText: Binding(
-                                get: { transaction.description ?? "" },
-                                set: { newValue in
-                                    postTransactionData.transactions?[index].description =
-                                        newValue
-                                }
-                            )
-                        )
-                        AmountField(
-                            amount: Binding(
-                                get: {
-                                    transaction.amount ?? ""
-                                },
-                                set: { newValue in
-                                    postTransactionData.transactions?[index].amount = newValue
-                                }
-                            )
-                        )
-
-                        switch transaction.type {
-                        case "withdrawal":
-                            // Text("WithDrawal")
-                            AccountPicker(
-                                title: "Source Account", accounts: accounts,
-                                selectedAccountID: Binding(
-                                    get: { transaction.sourceID ?? "" },
-                                    set: { newValue in
-                                        postTransactionData.transactions?[index].sourceID = newValue
-                                        postTransactionData.transactions?[index].sourceName =
-                                            accounts.first(where: { $0.id == newValue })?.name ?? ""
-                                    }
-                                )
-                            )
-                        case "deposit":
-                            // Text("Deposit")
-                            AccountPicker(
-                                title: "Destination Account", accounts: accounts,
-                                selectedAccountID: Binding(
-                                    get: { transaction.destinationID ?? "" },
-                                    set: { newValue in
-                                        postTransactionData.transactions?[index].destinationID =
-                                            newValue
-                                        postTransactionData.transactions?[index].destinationName =
-                                            accounts.first(where: { $0.id == newValue })?.name ?? ""
-                                    }
-                                )
-                            )
-                        case "transfer":
-                            // Text("Transfer")
-                            AccountPicker(
-                                title: "Source Account", accounts: accounts,
-                                selectedAccountID: Binding(
-                                    get: { transaction.sourceID ?? "" },
-                                    set: { newValue in
-                                        postTransactionData.transactions?[index].sourceID = newValue
-                                        postTransactionData.transactions?[index].sourceName =
-                                            accounts.first(where: { $0.id == newValue })?.name ?? ""
-                                    }
-                                )
-                            )
-                            AccountPicker(
-                                title: "Destination Account", accounts: accounts,
-                                selectedAccountID: Binding(
-                                    get: { transaction.destinationID ?? "" },
-                                    set: { newValue in
-                                        postTransactionData.transactions?[index].destinationID =
-                                            newValue
-                                        postTransactionData.transactions?[index].destinationName =
-                                            accounts.first(where: { $0.id == newValue })?.name ?? ""
-                                    }
-                                )
-                            )
-                        default:
-                            EmptyView()
-                        }
-                        if autocompleteLoading {
-                            ProgressView()
-                        } else {
-                            Picker(
-                                "Category",
-                                selection: Binding(
-                                    get: { transaction.categoryName ?? "" },
-                                    set: { newValue in
-                                        postTransactionData.transactions?[index].categoryName =
-                                            newValue
-                                        // Firefly gives `category_id` priority over
-                                        // `category_name`, so drop the stale ID loaded from the
-                                        // original transaction or the change is ignored.
-                                        postTransactionData.transactions?[index].categoryID = nil
-                                    }
-                                )
-                            ) {
-                                Text("Uncategorized").tag("")
-                                ForEach(categories.filter { $0 != "Uncategorized" }, id: \.self) {
-                                    category in
-                                    Text(category).tag(category)
-                                }
-                            }
-
-                            Picker(
-                                "Budget",
-                                selection: Binding(
-                                    get: { postTransactionData.transactions?[index].budgetID },
-                                    set: { newValue in
-                                        postTransactionData.transactions?[index].budgetID = newValue
-                                    }
-                                )
-                            ) {
-                                Text("No Budget").tag(nil as String?)
-                                ForEach(budgets, id: \.id) { budget in
-                                    Text(budget.name ?? "Unnamed Budget")
-                                        .tag(budget.id as String?)
-                                }
-                            }
-                        }
-
-                        DatePicker(
-                            "Date",
-                            selection: Binding(
-                                get: {
-                                    formatDateFromJSON(postTransactionData.transactions?[index].date ?? "")
-                                },
-                                set: { newValue in
-                                    postTransactionData.transactions?[index].date =
-                                        CachedFormatters.jsonDateTime.string(from: newValue)
-                                }
-                            )
-                        ).datePickerStyle(.compact)
-
-                        TextField(
-                            "Notes",
-                            text: Binding(
-                                get: {
-                                    postTransactionData.transactions?[index].notes ?? ""
-                                },
-                                set: { newValue in
-                                    postTransactionData.transactions?[index].notes = newValue
-                                }
-                            ), axis: .vertical
-                        ).lineLimit(5)
-
-                        if index < locations.count, let location = locations[index] {
-                            locationRow(location, index: index)
-                        }
-                    } header: {
-                        HStack {
-                            Text("Details")
-                            Spacer()
-                            if isSplitTransaction(postTransactionData) {
-                                Text("Split #\(index + 1)")
-                            }
-                        }
-                    }
+                ForEach(splits.indices, id: \.self) { index in
+                    splitSection(at: index)
                 }
             }
-            .safeAreaInset(
-                edge: .bottom,
-                content: {
-                    PrimaryButton(
-                        icon: "square.and.pencil", label: "Edit Transaction", fullWidth: true,
-                        loading: submitLoading,
-                        action: {
-                            Task {
-                                do {
-                                    try await submitTransaction()
-                                } catch {
-                                    AppLog.networkError("Failed to edit transaction", error)
-                                }
-                            }
-                        }
-                    ).padding(.horizontal, 16).padding(.bottom, 8)
-                }
-            )
             .navigationTitle("Edit Transaction")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-            .toast(isPresenting: $showToast, tapToDismiss: false) {
-                toastParams
+            .transactionFormSheet(
+                canSave: transactionData.id != nil && !splits.isEmpty
+                    && splits.indices.allSatisfy { problem(at: $0) == nil },
+                isSaving: isSaving, hasChanges: hasChanges, saveError: $saveError
+            ) {
+                Task { await save() }
             }
         }
-
-        .onAppear {
-            loadAutocomplete()
+        .task {
+            await loadAutocomplete()
         }
     }
 
-    func loadAutocomplete() {
-        Task {
-            do {
-                autocompleteLoading = true
-                // Categories
-                categories = try await createCategoriesAutocompleteArray()
-                // Transactions (for Description Autocomplete)
-                descriptions = try await fetchTransactionAutocomplete()
-                // Accounts
-                accounts = try await fetchAccountsAutocomplete()
-                // Budgets
-                budgets = try await fetchBudgetsAutocomplete()
-                autocompleteLoading = false
-            } catch {
-                AppLog.networkError("Failed to load autocomplete data", error)
+    // MARK: - Split
+
+    private func splitSection(at index: Int) -> some View {
+        let split = splits[index]
+        let type = TransactionType(apiType: split.type)
+
+        return Section {
+            DescriptionInput(bindingText: text(\.description, at: index), showsLabel: true)
+
+            LabeledContent("Amount") {
+                AmountField(
+                    amount: text(\.amount, at: index), currency: currency(at: index), type: type
+                )
+            }
+
+            DatePicker(
+                "Date",
+                selection: Binding(
+                    get: { formatDateFromJSON(splits[index].date ?? "") },
+                    set: {
+                        postTransactionData.transactions?[index].date =
+                            CachedFormatters.jsonDateTime.string(from: $0)
+                    }
+                )
+            )
+            .datePickerStyle(.compact)
+
+            if type == .withdrawal || type == .transfer {
+                AccountSelectorRow(
+                    title: "Source Account", accounts: accounts.ownAccounts,
+                    selectedID: sourceSelection(at: index), currentName: split.sourceName ?? ""
+                )
+            }
+            if type == .income || type == .transfer {
+                AccountSelectorRow(
+                    title: "Destination Account",
+                    accounts: type == .transfer
+                        ? accounts.transferDestinations(from: split.sourceID ?? "")
+                        : accounts.ownAccounts,
+                    selectedID: destinationSelection(at: index), currentName: split.destinationName ?? ""
+                )
+            }
+
+            CategoryPicker(selection: categorySelection(at: index), categories: categories)
+
+            // Firefly only budgets withdrawals
+            if type == .withdrawal {
+                BudgetPicker(
+                    selection: Binding(
+                        get: { splits[index].budgetID ?? nil },
+                        // An explicit null is what removes the budget
+                        set: { postTransactionData.transactions?[index].budgetID = .some($0) }
+                    ),
+                    budgets: budgets,
+                    currentName: index < originals.count ? originals[index].budgetName : nil
+                )
+            }
+
+            TextField("Notes", text: text(\.notes, at: index), axis: .vertical)
+                .lineLimit(5)
+
+            if index < locations.count, let location = locations[index] {
+                locationRow(location, index: index)
+            }
+        } header: {
+            if isSplitTransaction(postTransactionData) {
+                Text("Split #\(index + 1)")
+            }
+        } footer: {
+            if let problem = problem(at: index) {
+                Text(problem)
             }
         }
+    }
+
+    private func text(
+        _ field: WritableKeyPath<PostTransactionElement, String?>, at index: Int
+    ) -> Binding<String> {
+        Binding(
+            get: { splits[index][keyPath: field] ?? "" },
+            set: { postTransactionData.transactions?[index][keyPath: field] = $0 }
+        )
+    }
+
+    private func sourceSelection(at index: Int) -> Binding<String> {
+        Binding(
+            get: { splits[index].sourceID ?? "" },
+            set: { id in
+                postTransactionData.transactions?[index].sourceID = id
+                postTransactionData.transactions?[index].sourceName = accountName(id)
+
+                // The old destination may be this same account, or a kind it can't transfer to
+                let destinationID = splits[index].destinationID
+                if splits[index].type == TransactionType.transfer.apiType,
+                   !accounts.transferDestinations(from: id).contains(where: { $0.id == destinationID }) {
+                    postTransactionData.transactions?[index].destinationID = nil
+                    postTransactionData.transactions?[index].destinationName = nil
+                }
+            }
+        )
+    }
+
+    private func destinationSelection(at index: Int) -> Binding<String> {
+        Binding(
+            get: { splits[index].destinationID ?? "" },
+            set: { id in
+                postTransactionData.transactions?[index].destinationID = id
+                postTransactionData.transactions?[index].destinationName = accountName(id)
+            }
+        )
+    }
+
+    private func categorySelection(at index: Int) -> Binding<String> {
+        Binding(
+            get: { splits[index].categoryName ?? "" },
+            set: { newValue in
+                postTransactionData.transactions?[index].categoryName = newValue
+                // Firefly gives `category_id` priority over `category_name`, so drop the stale
+                // ID loaded from the original transaction or the change is ignored.
+                postTransactionData.transactions?[index].categoryID = nil
+            }
+        )
+    }
+
+    private func accountName(_ id: String) -> String {
+        accounts.first { $0.id == id }?.name ?? ""
     }
 
     // MARK: - Location
@@ -350,8 +316,6 @@ struct TransactionEdit: View {
 
         guard var splits = payload.transactions else { return payload }
 
-        let originals = transactionData.attributes?.transactions ?? []
-
         for index in splits.indices {
             let original = index < originals.count ? originals[index] : nil
             let location = index < locations.count ? locations[index] : nil
@@ -377,34 +341,50 @@ struct TransactionEdit: View {
         return payload
     }
 
-    func submitTransaction() async throws {
-        submitLoading = true
+    // MARK: - Loading and saving
+
+    /// Loads each list on its own, so one failing doesn't leave the others empty.
+    private func loadAutocomplete() async {
+        async let loadedAccounts = fetchAccountsAutocomplete()
+        async let loadedCategories = fetchCategoriesAutocomplete()
+        async let loadedBudgets = fetchBudgetsAutocomplete()
+
         do {
-            try await editTransaction(
-                transactionData: payloadWithLocations(), transactionID: transactionData.id!
-            )
-            NotificationCenter.default.post(
-                name: AppNotifications.transactionUpdated, object: nil,
-                userInfo: ["message": "Transaction updated"]
-            )
-            dismiss()
+            accounts = try await loadedAccounts
         } catch {
-            toastParams = AlertToast(
-                displayMode: .alert, type: .error(Color.red), title: "Something went wrong"
-            )
-            showToast = true
-            AppLog.networkError("Failed to edit transaction", error)
+            AppLog.networkError("Failed to load accounts", error)
         }
-        submitLoading = false
+        do {
+            categories = try await loadedCategories.compactMap(\.name)
+        } catch {
+            AppLog.networkError("Failed to load categories", error)
+        }
+        do {
+            budgets = try await loadedBudgets
+        } catch {
+            AppLog.networkError("Failed to load budgets", error)
+        }
     }
-}
 
-struct AccountPicker: View {
-    let title: String
-    let accounts: AutoAccounts
-    @Binding var selectedAccountID: String
+    private func save() async {
+        guard let id = transactionData.id, !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
 
-    var body: some View {
-        AccountSelectorRow(title: title, accounts: accounts, selectedID: $selectedAccountID)
+        do {
+            try await editTransaction(transactionData: payloadWithLocations(), transactionID: id)
+        } catch {
+            AppLog.networkError("Failed to edit transaction", error)
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            saveError = error.localizedDescription
+            return
+        }
+
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        NotificationCenter.default.post(
+            name: AppNotifications.transactionUpdated, object: nil,
+            userInfo: ["message": String(localized: "Transaction updated")]
+        )
+        dismiss()
     }
 }

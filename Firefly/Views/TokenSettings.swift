@@ -629,8 +629,9 @@ final class TokenSettingsViewModel {
 
         token = trimmedToken
 
-        // The saved currency may belong to another server or user.
+        // The saved currency and accounts may belong to another server or user.
         PrimaryCurrency.forget()
+        LastUsedAccounts.forget()
         Task { _ = try? await fetchPrimaryCurrency() }
     }
 

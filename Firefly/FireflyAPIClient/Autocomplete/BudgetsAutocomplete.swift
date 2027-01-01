@@ -7,5 +7,5 @@ struct AutoBudgetElement: Codable {
 typealias AutoBudget = [AutoBudgetElement]
 
 func fetchBudgetsAutocomplete() async throws -> AutoBudget {
-    try await fetchAutocomplete(for: AutocompleteApiPaths.budgets)
+    try await fetchAutocomplete(for: "\(AutocompleteApiPaths.budgets)?limit=\(autocompleteListLimit)")
 }

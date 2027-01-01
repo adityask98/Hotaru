@@ -26,6 +26,7 @@ final class AlertViewModel {
         listen(for: SafariSuccessNotification, style: .success)
 
         // Transaction notifications (defined in Firefly/Helpers/NotificationConstants.swift)
+        listen(for: AppNotifications.transactionCreated, style: .success)
         listen(for: AppNotifications.transactionUpdated, style: .success)
 
         // Generic failures (e.g. a scheduled delete that failed server-side)

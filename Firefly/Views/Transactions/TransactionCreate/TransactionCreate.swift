@@ -1,31 +1,61 @@
-import AlertToast
 import SwiftUI
 import UIKit
 
-struct TransactionCreate: View {
-    @Environment(\.dismiss) var dismiss
+/// Everything the Add sheet collects.
+private struct TransactionDraft {
+    var type = TransactionType.withdrawal
+    var amount = ""
+    var date = Date()
+    var description = ""
+    var category = ""
+    var budgetID: String?
+    var source = AccountChoice()
+    var destination = AccountChoice()
+    var note = ""
 
-    @State private var transactionData: PostTransaction = defaultTransactionData()
+    init() {}
+
+    /// A copy of `transaction`, dated now.
+    init(cloning transaction: TransactionsTransaction) {
+        type = TransactionType(apiType: transaction.type) ?? .withdrawal
+        amount = formatAmountForTextField(
+            transaction.amount ?? "0",
+            decimalPlace: transaction.currencyDecimalPlaces ?? 2
+        )
+        description = transaction.description ?? ""
+        category = transaction.categoryName ?? ""
+        budgetID = transaction.budgetID
+        source = AccountChoice(id: transaction.sourceID ?? "", name: transaction.sourceName ?? "")
+        destination = AccountChoice(
+            id: transaction.destinationID ?? "", name: transaction.destinationName ?? ""
+        )
+        // Strip any location marker: a clone happens somewhere else, at some other time, so
+        // inheriting the original's coordinates would be plainly wrong.
+        note = TransactionLocation.strip(from: transaction.notes) ?? ""
+    }
+
+    /// Whether there's anything worth asking about before it's thrown away. The type and
+    /// accounts are left out: they start filled in and take a tap to set again.
+    func hasChanges(from original: TransactionDraft) -> Bool {
+        amount != original.amount || date != original.date || description != original.description
+            || category != original.category || budgetID != original.budgetID || note != original.note
+    }
+}
+
+struct TransactionCreate: View {
+    @Environment(\.dismiss) private var dismiss
 
     // To populate
-    var transactionTypes = ["Withdrawal", "Income", "Transfer"]
-    @State private var categories = ["Default"]
+    @State private var categories: [String] = []
     @State private var budgets = AutoBudget()
     @State private var accounts = AutoAccounts()
-    @State private var currencies = AutoCurrency()
-    //  @State private var descriptions: AutoTransactions = AutoTransactions()
 
-    // Selections
-    @State private var transactionDescription: String
-    @State private var amount: String
-    @State private var date: Date
-    @State private var selectedCategory: String
-    @State private var selectedBudgetID: String?
-    @State private var transactionType: String
-    @State private var sourceAccount: (id: String, name: String)
-    @State private var destinationAccount: (id: String, name: String)
-    @State private var transactionNote: String
-    @FocusState private var amountFieldFocused: Bool
+    @State private var draft: TransactionDraft
+    @State private var originalDraft: TransactionDraft
+    /// The accounts were picked by hand (or cloned), so defaults mustn't replace them.
+    @State private var hasPickedAccounts: Bool
+    /// A clone's own currency, used until its account has loaded.
+    private let clonedCurrency: AmountCurrency?
 
     // Location (beta) — see docs/LOCATION_IN_NOTES.md
     @AppStorage(UserDefaultKeys.attachLocationToTransactions) private var locationFeatureEnabled = true
@@ -35,203 +65,136 @@ struct TransactionCreate: View {
     @State private var capturedLocation: TransactionLocation?
     @State private var locationStatus: LocationCaptureStatus = .idle
 
-    // Toasts and controllers
-    @State private var showToast = false
-    @State private var toastParams = AlertToast(displayMode: .alert, type: .regular)
-    @State private var showingNewCategoryToast = false
-    @State private var newCategoryName = ""
-    @State private var submitIsLoading = false
-    /// Bumped after each submit attempt to play a success or error haptic.
-    @State private var submitFeedbackCount = 0
-    @State private var submitSucceeded = false
+    @FocusState private var isAmountFocused: Bool
+    @State private var isSaving = false
+    @State private var saveError: String?
 
     /// Initializer with optional initial transaction data
     init(initialTransaction: TransactionsDatum? = nil) {
-        // If initial transaction data is provided, use it to initialize the state
-        if let transaction = initialTransaction?.attributes?.transactions?.first {
-            _transactionDescription = State(initialValue: transaction.description ?? "")
-            let initialAmount = formatAmountForTextField(
-                transaction.amount ?? "0",
-                decimalPlace: transaction.currencyDecimalPlaces ?? 2
-            )
-            _amount = State(initialValue: initialAmount)
-            // Always use current date when cloning
-            _date = State(initialValue: Date())
-            _selectedCategory = State(initialValue: transaction.categoryName ?? "")
-            _selectedBudgetID = State(initialValue: transaction.budgetID)
-            _transactionType = State(initialValue: convertTypeToDisplay(transaction.type ?? "withdrawal"))
-            _sourceAccount = State(initialValue: (
-                id: transaction.sourceID ?? "",
-                name: transaction.sourceName ?? ""
-            ))
-            _destinationAccount = State(initialValue: (
-                id: transaction.destinationID ?? "",
-                name: transaction.destinationName ?? ""
-            ))
-            // Strip any location marker: a clone happens somewhere else, at some other time, so
-            // inheriting the original's coordinates would be plainly wrong.
-            _transactionNote = State(initialValue: TransactionLocation.strip(from: transaction.notes) ?? "")
-        } else {
-            // Default values for new transaction
-            _transactionDescription = State(initialValue: "")
-            _amount = State(initialValue: "")
-            _date = State(initialValue: Date())
-            _selectedCategory = State(initialValue: "")
-            _selectedBudgetID = State(initialValue: nil)
-            _transactionType = State(initialValue: "Withdrawal")
-            _sourceAccount = State(initialValue: ("", ""))
-            _destinationAccount = State(initialValue: ("", ""))
-            _transactionNote = State(initialValue: "")
+        let cloned = initialTransaction?.attributes?.transactions?.first
+        let draft = cloned.map(TransactionDraft.init(cloning:)) ?? TransactionDraft()
+        _draft = State(initialValue: draft)
+        _originalDraft = State(initialValue: draft)
+        _hasPickedAccounts = State(initialValue: cloned != nil)
+        clonedCurrency = cloned.map {
+            AmountCurrency(symbol: $0.currencySymbol, decimalPlaces: $0.currencyDecimalPlaces)
         }
+    }
+
+    /// The account the amount is recorded against: where the money leaves, or for income,
+    /// where it arrives.
+    private var mainAccount: AccountChoice {
+        draft.type == .income ? draft.destination : draft.source
+    }
+
+    private var currency: AmountCurrency {
+        accounts.first { $0.id == mainAccount.id }?.amountCurrency ?? clonedCurrency ?? .primary
+    }
+
+    private var problem: String? {
+        transactionFormProblem(
+            type: draft.type, amount: draft.amount, decimalPlaces: currency.decimalPlaces,
+            description: draft.description, sourceID: draft.source.id,
+            destinationID: draft.destination.id
+        )
+    }
+
+    private var hasChanges: Bool {
+        draft.hasChanges(from: originalDraft)
     }
 
     var body: some View {
         NavigationStack {
-            VStack {
-                Form {
+            Form {
+                Section {
                     VStack {
-                        Picker("", selection: $transactionType.animation()) {
-                            ForEach(transactionTypes, id: \.self) {
-                                Text($0)
+                        Picker("Type", selection: typeSelection.animation()) {
+                            ForEach(TransactionType.allCases) { type in
+                                Text(type.displayName)
                             }
                         }
                         .pickerStyle(.segmented)
-                        HStack {
-                            Spacer()
-                            AmountField(amount: $amount)
-                                .font(.largeTitle)
-                                .multilineTextAlignment(.center)
-                                .focused($amountFieldFocused)
-                            Spacer()
-                        }
+                        .labelsHidden()
+
+                        AmountField(
+                            amount: $draft.amount, currency: currency, type: draft.type,
+                            focus: $isAmountFocused
+                        )
+                        .font(.largeTitle)
+                        .frame(maxWidth: .infinity)
                         .padding(.vertical, 20)
 
-                        HStack {
-                            Spacer()
-                            DatePicker("", selection: $date).pickerStyle(.inline).labelsHidden()
-                            Spacer()
-                        }
+                        DatePicker("Date", selection: $draft.date)
+                            .labelsHidden()
+                            .frame(maxWidth: .infinity)
                     }
-
-                    Section("Details") {
-                        DescriptionInput(
-                            bindingText: $transactionDescription
-                        )
-
-                        Picker("Category", selection: $selectedCategory) {
-                            Text("Uncategorized").tag("")
-                            ForEach(categories.filter { $0 != "Uncategorized" }, id: \.self) {
-                                category in
-                                Text(category)
-                            }
-                        }
-                        Button(action: addNewCategory) {
-                            HStack {
-                                Image(systemName: "plus.circle.fill")
-                                Text("Add Category")
-                            }
-                        }
-
-                        Picker("Budget", selection: $selectedBudgetID) {
-                            Text("No Budget").tag(nil as String?)
-                            ForEach(budgets, id: \.id) { budget in
-                                Text(budget.name ?? "Unnamed Budget")
-                                    .tag(budget.id as String?)
-                            }
-                        }
-                    }
-
-                    Section("Accounts") {
-                        switch transactionType {
-                        case "Withdrawal":
-                            accountPicker(title: "Source Account", binding: $sourceAccount)
-                        case "Income":
-                            accountPicker(
-                                title: "Destination Account", binding: $destinationAccount
-                            )
-                        case "Transfer":
-                            accountPicker(title: "Source Account", binding: $sourceAccount)
-                            accountPicker(
-                                title: "Destination Account", binding: $destinationAccount
-                            )
-                        default:
-                            EmptyView()
-                        }
-                    }
-
-                    Section("Notes") {
-                        TextField("Notes", text: $transactionNote, axis: .vertical)
-                            .lineLimit(5)
-                    }
-
-                    if locationFeatureEnabled {
-                        Section("Location") {
-                            locationRow
-                        }
+                } footer: {
+                    // Says why Save is dimmed, but not before anything has been entered
+                    if hasChanges, let problem {
+                        Text(problem)
                     }
                 }
-                .safeAreaInset(
-                    edge: .bottom,
-                    content: {
-                        PrimaryButton(
-                            icon: "plus.circle.fill", label: "Add Transaction", fullWidth: true,
-                            loading: submitIsLoading,
-                            action: {
-                                Task {
-                                    do {
-                                        try await submitTransaction()
-                                    } catch {
-                                        AppLog.networkError("Failed to submit transaction", error)
-                                        // Handle the error appropriately
-                                    }
-                                }
-                            }
-                        )
-                        .padding(.horizontal, 16).padding(.bottom, 8)
-                    }
-                )
-                .scrollDismissesKeyboard(.interactively)
-            }
 
+                Section("Details") {
+                    DescriptionInput(bindingText: $draft.description) { suggestion in
+                        Task { await fillIn(from: suggestion) }
+                    }
+                    CategoryPicker(selection: $draft.category, categories: categories)
+                    // Firefly only budgets withdrawals
+                    if draft.type == .withdrawal {
+                        BudgetPicker(selection: $draft.budgetID, budgets: budgets)
+                    }
+                }
+
+                Section("Accounts") {
+                    if draft.type != .income {
+                        AccountSelectorRow(
+                            title: "Source Account", accounts: accounts.ownAccounts,
+                            selectedID: sourceSelection, currentName: draft.source.name
+                        )
+                    }
+                    if draft.type != .withdrawal {
+                        AccountSelectorRow(
+                            title: "Destination Account",
+                            accounts: draft.type == .transfer
+                                ? accounts.transferDestinations(from: draft.source.id)
+                                : accounts.ownAccounts,
+                            selectedID: destinationSelection, currentName: draft.destination.name
+                        )
+                    }
+                }
+
+                Section("Notes") {
+                    TextField("Notes", text: $draft.note, axis: .vertical)
+                        .lineLimit(5)
+                }
+
+                if locationFeatureEnabled {
+                    Section {
+                        locationRow
+                    } header: {
+                        Text("Location")
+                    } footer: {
+                        Text("Attaching a location is a beta feature.")
+                    }
+                }
+            }
             .navigationTitle("Add Transaction")
-            .allowsHitTesting(!showToast)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-            .toast(isPresenting: $showToast, tapToDismiss: false) {
-                toastParams
-            }
-            .alert("Enter the name for a new category", isPresented: $showingNewCategoryToast) {
-                TextField("New category", text: $newCategoryName)
-                Button("Add") {
-                    Task {
-                        do {
-                            try await confirmAddNewCategory()
-                        } catch {
-                            AppLog.appError("Failed to add category", error)
-                        }
-                    }
-                }
-                Button("Cancel", role: .cancel) {
-                    showingNewCategoryToast = false
-                }
-            } message: {
-                Text("Please enter a name for the new category.")
+            .transactionFormSheet(
+                canSave: problem == nil, isSaving: isSaving, hasChanges: hasChanges,
+                saveError: $saveError
+            ) {
+                Task { await save() }
             }
         }
-        .onAppear {
-            loadAutocomplete()
-            Task {
-                // Wait for the sheet's presentation to settle before raising the keyboard.
-                try? await Task.sleep(for: .seconds(0.3))
-                amountFieldFocused = true
-            }
+        .task {
+            await loadAutocomplete()
         }
-        .sensoryFeedback(trigger: submitFeedbackCount) {
-            submitSucceeded ? .success : .error
+        .task {
+            // Wait for the sheet's presentation to settle before raising the keyboard. Done here
+            // because the amount's own row reappears, and would refocus, whenever it's scrolled back.
+            try? await Task.sleep(for: .seconds(0.3))
+            isAmountFocused = true
         }
         .task {
             // Start early so a fix is usually ready by the time the form is filled in. Capture never
@@ -248,19 +211,143 @@ struct TransactionCreate: View {
         }
     }
 
+    // MARK: - Accounts
+
+    private var typeSelection: Binding<TransactionType> {
+        Binding(get: { draft.type }, set: { changeType(to: $0) })
+    }
+
+    private var sourceSelection: Binding<String> {
+        Binding(
+            get: { draft.source.id },
+            set: { id in
+                hasPickedAccounts = true
+                draft.source = account(id: id) ?? AccountChoice()
+                // The old destination may be this same account, or a kind it can't transfer to
+                if draft.type == .transfer {
+                    draft.destination = transferDestination(id: draft.destination.id)
+                }
+            }
+        )
+    }
+
+    private var destinationSelection: Binding<String> {
+        Binding(
+            get: { draft.destination.id },
+            set: { id in
+                hasPickedAccounts = true
+                draft.destination = account(id: id) ?? AccountChoice()
+            }
+        )
+    }
+
+    /// One of the user's own accounts, if it still exists.
+    private func account(id: String?) -> AccountChoice? {
+        accounts.ownAccounts.first { $0.id == id }?.choice
+    }
+
+    /// The account if the current source can transfer to it, else empty.
+    private func transferDestination(id: String?) -> AccountChoice {
+        accounts.transferDestinations(from: draft.source.id).first { $0.id == id }?.choice ?? AccountChoice()
+    }
+
+    /// Switches type, carrying the user's own account over. Until one has been picked by
+    /// hand, the account last used for the new type is preferred. The other side is always
+    /// cleared: an account left there would be sent as where the money came from or went.
+    private func changeType(to newType: TransactionType) {
+        let oldType = draft.type
+        guard newType != oldType else { return }
+
+        let usesDestination = oldType == .income || (oldType == .transfer && newType == .income)
+        let current = usesDestination ? draft.destination : draft.source
+        draft.type = newType
+
+        switch newType {
+        case .withdrawal:
+            draft.source = preferred(LastUsedAccounts.sourceID(for: newType), over: current)
+            draft.destination = AccountChoice()
+        case .income:
+            draft.destination = preferred(LastUsedAccounts.destinationID(for: newType), over: current)
+            draft.source = AccountChoice()
+        case .transfer where oldType == .income && hasPickedAccounts:
+            let source = account(id: LastUsedAccounts.sourceID(for: newType))
+            draft.source = source == current ? AccountChoice() : source ?? AccountChoice()
+            draft.destination = current
+        case .transfer:
+            draft.source = preferred(LastUsedAccounts.sourceID(for: newType), over: current)
+            draft.destination = transferDestination(id: LastUsedAccounts.destinationID(for: newType))
+        }
+    }
+
+    private func preferred(_ lastUsedID: String?, over current: AccountChoice) -> AccountChoice {
+        hasPickedAccounts ? current : account(id: lastUsedID) ?? current
+    }
+
+    /// Starts a new transaction with the accounts used last time, or the only one there is.
+    private func applyDefaultAccounts() {
+        guard !hasPickedAccounts else { return }
+        let own = accounts.ownAccounts
+        let only = own.count == 1 ? own.first?.choice : nil
+
+        if draft.type != .income {
+            draft.source = account(id: LastUsedAccounts.sourceID(for: draft.type)) ?? only ?? AccountChoice()
+        }
+        switch draft.type {
+        case .withdrawal:
+            break
+        case .income:
+            draft.destination = account(id: LastUsedAccounts.destinationID(for: .income))
+                ?? only ?? AccountChoice()
+        case .transfer:
+            draft.destination = transferDestination(id: LastUsedAccounts.destinationID(for: .transfer))
+        }
+    }
+
+    /// Fills in what's still blank from the transaction a description suggestion came from.
+    private func fillIn(from suggestion: AutoTransactionElement) async {
+        guard let groupID = suggestion.transactionGroupId else { return }
+        let splits: [TransactionsTransaction]
+        do {
+            splits = try await fetchTransactionGroup(id: groupID).data?.attributes?.transactions ?? []
+        } catch {
+            // Only a convenience; the description itself is already filled in
+            AppLog.networkError("Failed to load suggested transaction", error)
+            return
+        }
+
+        // Skip it if the form has moved on while this was loading
+        guard draft.description == suggestion.description,
+              let match = splits.first(where: { $0.transactionJournalID == suggestion.id }) ?? splits.first,
+              TransactionType(apiType: match.type) == draft.type else { return }
+
+        withAnimation {
+            if draft.category.isEmpty {
+                draft.category = match.categoryName ?? ""
+            }
+            if draft.type == .withdrawal, draft.budgetID == nil {
+                draft.budgetID = match.budgetID
+            }
+            guard !hasPickedAccounts else { return }
+            if draft.type != .income, let source = account(id: match.sourceID) {
+                draft.source = source
+            }
+            switch draft.type {
+            case .withdrawal:
+                break
+            case .income:
+                draft.destination = account(id: match.destinationID) ?? draft.destination
+            case .transfer:
+                draft.destination = transferDestination(id: match.destinationID)
+            }
+        }
+    }
+
     // MARK: - Location (beta)
 
     @ViewBuilder
     private var locationRow: some View {
-        Toggle(isOn: $attachLocation) {
-            HStack(spacing: 6) {
-                Text("Attach Location")
-                Image(systemName: "testtube.2")
-                    .foregroundStyle(.orange)
-                    .accessibilityLabel("Beta feature")
-            }
-        }
-        .disabled(locationProvider.isDenied)
+        Toggle("Attach Location", isOn: $attachLocation)
+            .disabled(locationProvider.isDenied)
 
         switch locationStatus {
         case .idle:
@@ -321,158 +408,119 @@ struct TransactionCreate: View {
         return capturedLocation
     }
 
-    func submitTransaction() async throws {
-        submitIsLoading = true
+    // MARK: - Loading and saving
+
+    private func save() async {
+        guard problem == nil, !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
+
+        let location = locationToAttach
         do {
-            let location = locationToAttach
             try await postTransaction(
-                description: transactionDescription, amount: amount, date: date,
-                category: selectedCategory, type: transactionType,
-                sourceAccount: sourceAccount,
-                destinationAccount: destinationAccount,
+                description: draft.description, amount: draft.amount, date: draft.date,
+                category: draft.category, type: draft.type.rawValue,
+                sourceAccount: (id: draft.source.id, name: draft.source.name),
+                destinationAccount: (id: draft.destination.id, name: draft.destination.name),
                 notes: writeLocationToNotes
-                    ? location?.appended(to: transactionNote) ?? transactionNote
-                    : transactionNote,
-                budgetID: selectedBudgetID,
+                    ? location?.appended(to: draft.note) ?? draft.note
+                    : draft.note,
+                budgetID: draft.type == .withdrawal ? draft.budgetID : nil,
                 location: location
             )
-            toastParams = AlertToast(
-                displayMode: .alert, type: .complete(Color.green), title: "Saved Successfully"
-            )
-            submitSucceeded = true
-            submitFeedbackCount += 1
-            showToast = true
-            NotificationCenter.default.post(name: AppNotifications.transactionCreated, object: nil)
-            submitIsLoading = false
-            try? await Task.sleep(for: .seconds(2))
-            dismiss()
         } catch {
-            toastParams = AlertToast(
-                displayMode: .alert, type: .error(Color.red), title: "Something went wrong"
-            )
-            submitSucceeded = false
-            submitFeedbackCount += 1
-            showToast = true
-            submitIsLoading = false
+            AppLog.networkError("Failed to submit transaction", error)
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            saveError = error.localizedDescription
+            return
         }
-    }
 
-    func loadAutocomplete() {
-        Task {
-            do {
-                // Categories
-                let result = try await fetchCategoriesAutocomplete()
-                // Extract names from AutoCategoryElement and filter out nil values
-                categories = result.compactMap { $0.name }
-                if !categories.contains("Uncategorized") {
-                    categories.insert("Uncategorized", at: 0)
-                }
-                // Accounts
-                accounts = try await fetchAccountsAutocomplete()
-
-                // Budgets
-                budgets = try await fetchBudgetsAutocomplete()
-
-                // Currencies
-
-                // currencies = try await fetchCurrenciesAutoComplete()
-
-                // Transactions (for Description Autocomplete)
-                //        descriptions = try await fetchTransactionAutocomplete()
-
-            } catch {
-                AppLog.networkError("Failed to load autocomplete data", error)
-            }
-        }
-    }
-
-    func addNewCategory() {
-        showingNewCategoryToast = true
-        newCategoryName = "" // Reset the new category name
-    }
-
-    func confirmAddNewCategory() async throws {
-        if !newCategoryName.isEmpty {
-            categories.append(newCategoryName)
-            selectedCategory = newCategoryName // Optionally select the new category
-        }
-        showingNewCategoryToast = false
-    }
-
-    private func accountPicker(title: String, binding: Binding<(id: String, name: String)>)
-    -> some View {
-        AccountSelectorRow(
-            title: title, accounts: accounts,
-            selectedID: Binding(
-                get: { binding.wrappedValue.id },
-                set: { id in
-                    binding.wrappedValue = (
-                        id: id, name: accounts.first { $0.id == id }?.name ?? ""
-                    )
-                }
-            )
+        LastUsedAccounts.remember(
+            sourceID: draft.type == .income ? nil : draft.source.id,
+            destinationID: draft.type == .withdrawal ? nil : draft.destination.id,
+            for: draft.type
         )
-    }
-}
-
-/// A decimal pad field that shows the amount with the region's separators while `amount`
-/// stays a plain "1234.5" string.
-struct AmountField: View {
-    @Binding var amount: String
-    @State private var text: String
-
-    init(amount: Binding<String>) {
-        _amount = amount
-        _text = State(initialValue: formatAmountForDisplay(amount.wrappedValue))
+        // Played directly because `sensoryFeedback` wouldn't outlive the closing sheet
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        NotificationCenter.default.post(
+            name: AppNotifications.transactionCreated, object: nil,
+            userInfo: ["message": String(localized: "Transaction added")]
+        )
+        dismiss()
     }
 
-    var body: some View {
-        TextField("Amount", text: $text)
-            .keyboardType(.decimalPad)
-            .onChange(of: text) { _, newValue in
-                let raw = parseAmountInput(newValue)
-                amount = raw
-                let formatted = formatAmountForDisplay(raw)
-                if formatted != newValue {
-                    text = formatted
-                }
-            }
+    /// Loads each list on its own, so one failing doesn't leave the others empty.
+    private func loadAutocomplete() async {
+        async let loadedAccounts = fetchAccountsAutocomplete()
+        async let loadedCategories = fetchCategoriesAutocomplete()
+        async let loadedBudgets = fetchBudgetsAutocomplete()
+
+        do {
+            accounts = try await loadedAccounts
+            applyDefaultAccounts()
+        } catch {
+            AppLog.networkError("Failed to load accounts", error)
+        }
+        do {
+            categories = try await loadedCategories.compactMap(\.name)
+        } catch {
+            AppLog.networkError("Failed to load categories", error)
+        }
+        do {
+            budgets = try await loadedBudgets
+        } catch {
+            AppLog.networkError("Failed to load budgets", error)
+        }
     }
 }
 
 struct DescriptionInput: View {
     var bindingText: Binding<String>
+    /// Shows "Description" above the field, for forms that open with it already filled in.
+    var showsLabel = false
+    /// Called when a suggestion is tapped, after its text has been filled in.
+    var onSuggestion: ((AutoTransactionElement) -> Void)?
     @FocusState private var focused: Bool
     @State private var showSuggestions = false
     @State private var viewModel = DescriptionInputViewModel()
-    //  var transactionsAutocomplete: [AutoTransactionElement]
+
+    init(
+        bindingText: Binding<String>, showsLabel: Bool = false,
+        onSuggestion: ((AutoTransactionElement) -> Void)? = nil
+    ) {
+        self.bindingText = bindingText
+        self.showsLabel = showsLabel
+        self.onSuggestion = onSuggestion
+    }
 
     private var filteredAutocomplete: [AutoTransactionElement] {
         if bindingText.wrappedValue.isEmpty {
             return viewModel.transactionsAutocomplete
         } else {
             return viewModel.transactionsAutocomplete.filter {
-                $0.description!.lowercased().contains(bindingText.wrappedValue.lowercased())
+                ($0.description ?? "").localizedCaseInsensitiveContains(bindingText.wrappedValue)
             }
         }
     }
 
     var body: some View {
         VStack(alignment: .leading) {
+            if showsLabel {
+                Text("Description")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
             HStack {
                 TextField("Description", text: bindingText)
                     .focused($focused)
                 if !bindingText.wrappedValue.isEmpty && focused {
-                    Button(
-                        action: {
-                            bindingText.wrappedValue = ""
-                        },
-                        label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .buttonStyle(.borderless)
-                                .foregroundStyle(.gray)
-                        }
-                    )
+                    Button("Clear", systemImage: "xmark.circle.fill") {
+                        bindingText.wrappedValue = ""
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .tint(.gray)
                 }
             }
 
@@ -482,13 +530,15 @@ struct DescriptionInput: View {
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {
-                            ForEach(filteredAutocomplete, id: \.id) {
-                                data in
-                                SuggestionChip(label: data.description ?? "Unknown")
-                                    .onTapGesture {
-                                        bindingText.wrappedValue = data.description ?? ""
-                                        focused = false
-                                    }
+                            ForEach(filteredAutocomplete, id: \.id) { suggestion in
+                                Button {
+                                    bindingText.wrappedValue = suggestion.description ?? ""
+                                    focused = false
+                                    onSuggestion?(suggestion)
+                                } label: {
+                                    SuggestionChip(label: suggestion.description ?? "Unknown")
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                         .frame(maxWidth: .infinity)
@@ -547,16 +597,22 @@ struct SuggestionChip: View {
 
 /// Row showing the selected account; tapping opens a searchable list with balance and account type.
 struct AccountSelectorRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let accounts: AutoAccounts
     @Binding var selectedID: String
+    /// Shown while the selected account isn't in `accounts`, such as before they've loaded.
+    var currentName = ""
 
     @State private var showingList = false
     /// Applied in `onDismiss` so the parent's state change doesn't race the sheet closing.
     @State private var pendingID: String?
 
-    private var selected: AutoAccount? {
-        accounts.first { $0.id == selectedID }
+    private var selectedName: String {
+        if let selected = accounts.first(where: { $0.id == selectedID }),
+           let name = selected.nameWithBalance ?? selected.name {
+            return name
+        }
+        return currentName.isEmpty ? String(localized: "Select") : currentName
     }
 
     var body: some View {
@@ -566,7 +622,7 @@ struct AccountSelectorRow: View {
             HStack {
                 Text(title).foregroundStyle(Color.primary)
                 Spacer()
-                Text(selected?.nameWithBalance ?? selected?.name ?? "Select")
+                Text(selectedName)
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
@@ -589,7 +645,7 @@ struct AccountSelectorRow: View {
 }
 
 private struct AccountSelectorList: View {
-    let title: String
+    let title: LocalizedStringKey
     let accounts: AutoAccounts
     let selectedID: String
     let onSelect: (String) -> Void
@@ -608,6 +664,7 @@ private struct AccountSelectorList: View {
     var body: some View {
         NavigationStack {
             List(filtered, id: \.id) { account in
+                let isSelected = account.id == selectedID
                 Button {
                     if let id = account.id {
                         onSelect(id)
@@ -625,11 +682,15 @@ private struct AccountSelectorList: View {
                             }
                         }
                         Spacer()
-                        if account.id == selectedID {
-                            Image(systemName: "checkmark").foregroundStyle(.tint)
+                        if isSelected {
+                            Image(systemName: "checkmark")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Color.accentColor)
+                                .accessibilityHidden(true)
                         }
                     }
                 }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search accounts")
             .navigationTitle(title)
@@ -642,76 +703,3 @@ private struct AccountSelectorList: View {
         }
     }
 }
-
-struct AutocompleteSelectionPicker<T: Identifiable>: View {
-    let title: String
-    let items: [T]
-    let itemLabel: (T) -> String
-    let onSelection: (T) -> Void
-
-    @State private var selectedID: T.ID?
-
-    init(
-        title: String,
-        items: [T],
-        itemLabel: @escaping (T) -> String,
-        onSelection: @escaping (T) -> Void
-    ) {
-        self.title = title
-        self.items = items
-        self.itemLabel = itemLabel
-        self.onSelection = onSelection
-    }
-
-    var body: some View {
-        Picker(title, selection: $selectedID) {
-            Text("Select an item").tag(nil as T.ID?)
-            ForEach(items) { item in
-                Text(itemLabel(item))
-                    .tag(item.id as T.ID?)
-            }
-        }
-        .onChange(of: selectedID) { _, newValue in
-            if let newId = newValue,
-               let selectedItem = items.first(where: { $0.id == newId }) {
-                onSelection(selectedItem)
-            }
-        }
-    }
-}
-
-struct CurrencyPicker: View {
-    let currencies: AutoCurrency
-    let onSelection: (String, String) -> Void
-
-    @State private var selectedCurrencyID: String?
-
-    init(
-        currencies: AutoCurrency,
-        onSelection: @escaping (String, String) -> Void
-    ) {
-        self.currencies = currencies
-        self.onSelection = onSelection
-    }
-
-    var body: some View {
-        Picker(selection: $selectedCurrencyID, label: EmptyView()) {
-            ForEach(currencies, id: \.id) { currency in
-                Text(currency.name ?? "Unknown currency")
-                    .tag(currency.id as String?)
-            }
-        }
-        .onChange(of: selectedCurrencyID) { _, newValue in
-            if let newId = newValue,
-               let selectedCurrency = currencies.first(where: { $0.id == newId }) {
-                onSelection(newId, selectedCurrency.name ?? "Unknown Currency")
-            }
-        }
-    }
-}
-
-// struct TransactionCreate_Previews: PreviewProvider {
-//    static var previews: some View {
-//        TransactionCreate()
-//    }
-// }

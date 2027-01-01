@@ -455,7 +455,7 @@ class JSONAny: Codable {
 
 // MARK: - PostTransaction
 
-struct PostTransaction: Codable {
+struct PostTransaction: Codable, Equatable {
     var errorIfDuplicateHash, applyRules, fireWebhooks: Bool?
     var groupTitle: String?
     var transactions: [PostTransactionElement]?
@@ -471,7 +471,7 @@ struct PostTransaction: Codable {
 
 // MARK: - PostTransactionElement
 
-struct PostTransactionElement: Codable {
+struct PostTransactionElement: Codable, Equatable {
     /// Which existing split this is — PUT only, nil on create.
     ///
     /// Required on every split when updating a group with more than one: Firefly matches splits by
@@ -482,7 +482,9 @@ struct PostTransactionElement: Codable {
     var type, date, amount, description: String?
     var order: Int?
     var currencyID, currencyCode, foreignAmount, foreignCurrencyID: String?
-    var foreignCurrencyCode, budgetID, categoryID, categoryName: String?
+    /// Doubly optional like `latitude` below: `.some(nil)` sends `null`, which removes the budget.
+    var budgetID: String??
+    var foreignCurrencyCode, categoryID, categoryName: String?
     var sourceID, sourceName, destinationID, destinationName: String?
     var reconciled: Bool?
     var piggyBankID: Int?
@@ -545,8 +547,4 @@ struct PostTransactionElement: Codable {
         case latitude, longitude
         case zoomLevel = "zoom_level"
     }
-}
-
-func defaultTransactionData() -> PostTransaction {
-    PostTransaction(transactions: [PostTransactionElement()])
 }

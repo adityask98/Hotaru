@@ -22,6 +22,8 @@ enum UserDefaultKeys {
     static let hideTabTitles = "HideTabTitles"
     /// The server's primary currency, saved for formatting; see `PrimaryCurrency`.
     nonisolated static let primaryCurrency = "PrimaryCurrency"
+    /// The accounts the last saved transactions used; see `LastUsedAccounts`.
+    static let lastUsedAccounts = "LastUsedAccounts"
     /// Swipe-to-edit/delete on transaction rows. Defaults to on.
     static let transactionRowSwipeActions = "TransactionRowSwipeActions"
 }
