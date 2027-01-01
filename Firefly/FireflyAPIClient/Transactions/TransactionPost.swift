@@ -38,15 +38,16 @@ private nonisolated struct ServerErrorResponse: Decodable {
     }
 }
 
-/// Creates a transaction.
+/// Creates a transaction and returns its ID, or nil if it was saved but the reply couldn't be read.
 ///
 /// `location` goes into Firefly's native `latitude`/`longitude`/`zoom_level`. The spec leaves them
 /// off `TransactionSplitStore`, but the server stores them — see `TransactionLocation.nativeZoomLevel`.
+@discardableResult
 func postTransaction(
     description: String, amount: String, date: Date, category: String, type: String,
     sourceAccount: (id: String, name: String), destinationAccount: (id: String, name: String),
     notes: String, budgetID: String? = nil, location: TransactionLocation? = nil
-) async throws {
+) async throws -> String? {
     var element = PostTransactionElement(
         type: convertTransactionType(type: type),
         date: CachedFormatters.iso8601.string(from: date),
@@ -75,6 +76,7 @@ func postTransaction(
     request.httpBody = data
     let (body, response) = try await AppNetworking.session.data(for: request)
     try TransactionPostError.check(response, data: body)
+    return try? JSONDecoder().decode(TransactionDetailDatum.self, from: body).data?.id
 }
 
 func editTransaction(transactionData: PostTransaction, transactionID: String) async throws {

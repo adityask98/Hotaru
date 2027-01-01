@@ -10,7 +10,3 @@ struct AutoTransactionElement: Codable {
 }
 
 typealias AutoTransactions = [AutoTransactionElement]
-
-func fetchTransactionAutocomplete() async throws -> AutoTransactions {
-    try await fetchAutocomplete(for: AutocompleteApiPaths.transactions)
-}

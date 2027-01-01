@@ -35,7 +35,7 @@ extension AutoAccount {
 
     /// The account's own currency, which a transaction on it is recorded in. Servers without
     /// the `account_currency_*` fields only send `currency_*`.
-    var amountCurrency: AmountCurrency {
+    nonisolated var amountCurrency: AmountCurrency {
         AmountCurrency(
             symbol: accountCurrencySymbol ?? currencySymbol,
             decimalPlaces: accountCurrencyDecimalPlaces ?? currencyDecimalPlaces
@@ -121,7 +121,7 @@ func transactionFormProblem(
 // MARK: - Amount
 
 /// The currency an amount is being entered in.
-struct AmountCurrency: Equatable {
+nonisolated struct AmountCurrency: Equatable {
     var symbol: String?
     var decimalPlaces: Int?
 

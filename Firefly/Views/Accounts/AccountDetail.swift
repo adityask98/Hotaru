@@ -120,20 +120,8 @@ struct AccountDetail: View {
                 }
             }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(for: AppNotifications.transactionDeleted)
-        ) { _ in
-            Task { await viewModel.fetchTransactions() }
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(for: AppNotifications.transactionCreated)
-        ) { _ in
-            Task { await viewModel.fetchTransactions() }
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(for: AppNotifications.transactionUpdated)
-        ) { _ in
-            Task { await viewModel.fetchTransactions() }
+        .onTransactionsChanged {
+            await viewModel.fetchTransactions()
         }
         .navigationTitle(account.attributes?.name ?? String(localized: "Account"))
         .navigationSubtitle(kindDescription)

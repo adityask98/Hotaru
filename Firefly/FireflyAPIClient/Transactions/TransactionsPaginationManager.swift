@@ -77,13 +77,6 @@ final class TransactionsPaginationManager {
             hasMorePages = false
         }
     }
-
-    func resetPagination() {
-        currentPage = 1
-        hasMorePages = true
-        transactions = nil
-        errorMessage = nil
-    }
 }
 
 /// Default implementation for common functionality

@@ -1,7 +1,6 @@
 import Foundation
 
 enum UserDefaultKeys {
-    static let apiTokenKey = "APIToken"
     static let baseURLKey = "DefaultURL"
     static let fireWebhooks = "FireWebhooks"
     static let webviewsInline = "WebviewsInline"
@@ -38,20 +37,12 @@ enum ApiPaths {
         "api/v1/accounts/\(id)"
     }
 
-    static func accountTransactions(_ id: String) -> String {
-        "api/v1/accounts/\(id)/transactions"
-    }
-
     static func transaction(_ id: String) -> String {
         "api/v1/transactions/\(id)"
     }
 
     static func category(_ id: String) -> String {
         "api/v1/categories/\(id)"
-    }
-
-    static func categoryTransactions(_ id: String) -> String {
-        "api/v1/categories/\(id)/transactions"
     }
 
     static let searchTransactions = "api/v1/search/transactions"
@@ -72,7 +63,6 @@ enum AutocompleteApiPaths {
     static let categories = "api/v1/autocomplete/categories"
     static let accounts = "api/v1/autocomplete/accounts"
     static let budgets = "api/v1/autocomplete/budgets"
-    static let currencies = "api/v1/autocomplete/currencies"
     static let transactions = "api/v1/autocomplete/transactions"
 }
 

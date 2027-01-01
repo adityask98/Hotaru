@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-struct AddTransactionIntent: AppIntent {
+struct AddTransactionIntent: AppIntent, UndoableIntent {
     static let title: LocalizedStringResource = "Add Transaction"
     static let description = IntentDescription("Log a new expense in Firefly III.")
     /// Posts headlessly; never needs to bring the app forward.
@@ -25,14 +25,17 @@ struct AddTransactionIntent: AppIntent {
         }
     }
 
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    /// On the main actor for `undoManager`.
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
         // Validate before the irreversible POST (perform() may be re-run from the top).
         guard amount > 0 else {
             throw AddTransactionIntentError.invalidAmount
         }
 
+        let transactionID: String?
         do {
-            try await postTransaction(
+            transactionID = try await postTransaction(
                 description: transactionDescription,
                 amount: String(amount),
                 date: Date(),
@@ -48,12 +51,36 @@ struct AddTransactionIntent: AppIntent {
         }
 
         // Intents run in the app process, so refresh any open lists like an in-app create does.
-        await MainActor.run {
-            NotificationCenter.default.post(name: AppNotifications.transactionCreated, object: nil)
+        NotificationCenter.default.post(name: AppNotifications.transactionCreated, object: nil)
+
+        if let transactionID {
+            let title = transactionDescription
+            undoManager?.registerUndo(withTarget: AddedTransactionUndo.shared) { undo in
+                undo.removeInBackground(id: transactionID, title: title)
+            }
+            undoManager?.setActionName("Add Transaction")
         }
 
-        let formattedAmount = formatAmount(String(amount), symbol: account.currencySymbol)
-        return .result(dialog: "Added \(transactionDescription) for \(formattedAmount) from \(account.name)")
+        let formattedAmount = formatAmount(
+            Decimal(amount), symbol: account.currency?.symbol,
+            decimalPlaces: account.currency?.decimalPlaces
+        )
+        return .result(
+            // The full sentence is for when there's no screen to show the card on. The supporting
+            // one stays above the card after an undo, so it leaves the outcome to the card.
+            dialog: IntentDialog(
+                full: "Added \(transactionDescription) for \(formattedAmount) from \(account.name)",
+                supporting: "Add Transaction"
+            ),
+            snippetIntent: TransactionCardIntent(
+                transactionID: transactionID,
+                description: transactionDescription,
+                formattedAmount: formattedAmount,
+                accountName: account.name,
+                categoryName: category?.name,
+                budgetName: budget?.name
+            )
+        )
     }
 }
 
@@ -61,6 +88,7 @@ enum AddTransactionIntentError: Error, CustomLocalizedStringResourceConvertible 
     case invalidAmount
     case unreachable
     case rejected
+    case undoFailed
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -70,6 +98,8 @@ enum AddTransactionIntentError: Error, CustomLocalizedStringResourceConvertible 
             "Couldn't reach your Firefly III server. Check your connection and try again."
         case .rejected:
             "Firefly III rejected the transaction. Open Hotaru to check the account and details."
+        case .undoFailed:
+            "Couldn't remove the transaction. Open Hotaru to delete it."
         }
     }
 

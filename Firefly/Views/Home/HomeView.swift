@@ -70,20 +70,8 @@ struct HomeView: View {
             .task(id: range.key) {
                 await viewModel.load(range: range)
             }
-            .onReceive(
-                NotificationCenter.default.publisher(for: AppNotifications.transactionCreated)
-            ) { _ in
-                Task { await refreshAll() }
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(for: AppNotifications.transactionUpdated)
-            ) { _ in
-                Task { await refreshAll() }
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(for: AppNotifications.transactionDeleted)
-            ) { _ in
-                Task { await refreshAll() }
+            .onTransactionsChanged {
+                await refreshAll()
             }
         }
         .transactionNavigationScope()

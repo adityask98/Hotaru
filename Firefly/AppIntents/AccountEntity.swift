@@ -3,8 +3,8 @@ import AppIntents
 struct AccountEntity: AppEntity {
     let id: String
     let name: String
-    /// Only used to format the confirmation dialog; not exposed to the system.
-    let currencySymbol: String?
+    /// Only used to format the amount in the reply; not exposed to the system.
+    let currency: AmountCurrency?
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Account"
     static let defaultQuery = AccountEntityQuery()
@@ -13,15 +13,11 @@ struct AccountEntity: AppEntity {
         DisplayRepresentation(title: "\(name)")
     }
 
-    init(id: String, name: String, currencySymbol: String? = nil) {
-        self.id = id
-        self.name = name
-        self.currencySymbol = currencySymbol
-    }
-
     init?(_ account: AutoAccount) {
         guard let id = account.id else { return nil }
-        self.init(id: id, name: account.name ?? "Unnamed Account", currencySymbol: account.currencySymbol)
+        self.id = id
+        name = account.name ?? "Unnamed Account"
+        currency = account.amountCurrency
     }
 }
 

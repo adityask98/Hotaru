@@ -677,9 +677,3 @@ final class TokenSettingsViewModel {
         }
     }
 }
-
-// struct TokenSettings_Previews: PreviewProvider {
-//    static var previews: some View {
-//        TokenSettings()
-//    }
-// }

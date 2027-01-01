@@ -2,16 +2,11 @@ import Foundation
 import SwiftUI
 
 /// Centralized app settings helper
-/// Use this to read settings from anywhere in the app
+/// Use this to read settings from anywhere in the app. Views change them through `@AppStorage`.
 enum AppSettings {
     /// Whether to open webviews inline (in-app) or in external Safari
     static var webviewsInline: Bool {
-        get {
-            UserDefaults.standard.bool(forKey: UserDefaultKeys.webviewsInline)
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: UserDefaultKeys.webviewsInline)
-        }
+        UserDefaults.standard.bool(forKey: UserDefaultKeys.webviewsInline)
     }
 
     /// Whether "load more" fetches additional pages when scrolling transaction lists.
@@ -20,12 +15,7 @@ enum AppSettings {
     /// load-more with an auth error. Defaults to on; disable as a stopgap until the
     /// server side is fixed.
     static var paginationEnabled: Bool {
-        get {
-            UserDefaults.standard.object(forKey: UserDefaultKeys.paginationEnabled) as? Bool ?? true
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: UserDefaultKeys.paginationEnabled)
-        }
+        UserDefaults.standard.object(forKey: UserDefaultKeys.paginationEnabled) as? Bool ?? true
     }
 
     /// Whether new transactions record where they were created (beta).
@@ -36,15 +26,8 @@ enum AppSettings {
     /// create screen still needs the system location permission, and offers a per-transaction
     /// toggle on top of this.
     static var attachLocationToTransactions: Bool {
-        get {
-            UserDefaults.standard.object(forKey: UserDefaultKeys.attachLocationToTransactions)
-                as? Bool ?? true
-        }
-        set {
-            UserDefaults.standard.set(
-                newValue, forKey: UserDefaultKeys.attachLocationToTransactions
-            )
-        }
+        UserDefaults.standard.object(forKey: UserDefaultKeys.attachLocationToTransactions)
+            as? Bool ?? true
     }
 
     /// Whether to also write the location as a marker line in the notes (the pre-native workaround).
@@ -54,11 +37,6 @@ enum AppSettings {
     /// keeps accuracy and place name, which Firefly's fields don't. Reading markers back is
     /// unaffected by this setting — existing transactions always show their location.
     static var writeLocationToNotes: Bool {
-        get {
-            UserDefaults.standard.bool(forKey: UserDefaultKeys.writeLocationToNotes)
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: UserDefaultKeys.writeLocationToNotes)
-        }
+        UserDefaults.standard.bool(forKey: UserDefaultKeys.writeLocationToNotes)
     }
 }

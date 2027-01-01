@@ -120,11 +120,6 @@ final class TransactionsViewModel {
         startDate = Self.defaultStartDate
         endDate = Date.now
     }
-
-    func resetDates() {
-        resetDateRange()
-        type = .all
-    }
 }
 
 extension TransactionsViewModel {
