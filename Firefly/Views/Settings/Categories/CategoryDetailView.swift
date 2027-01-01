@@ -56,20 +56,8 @@ struct CategoryDetailView: View {
                 }
             }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(for: AppNotifications.transactionDeleted)
-        ) { _ in
-            Task { await viewModel.fetchTransactions() }
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(for: AppNotifications.transactionCreated)
-        ) { _ in
-            Task { await viewModel.fetchTransactions() }
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(for: AppNotifications.transactionUpdated)
-        ) { _ in
-            Task { await viewModel.fetchTransactions() }
+        .onTransactionsChanged {
+            await viewModel.fetchTransactions()
         }
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(category?.attributes?.name ?? String(localized: "Category"))

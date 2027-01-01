@@ -26,7 +26,6 @@
 		48552BA62C1C6B20002ED3CF /* Transactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48552BA52C1C6B20002ED3CF /* Transactions.swift */; };
 		48552BA82C1C6BFE002ED3CF /* TransactionsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48552BA72C1C6BFE002ED3CF /* TransactionsViewModel.swift */; };
 		48552BAA2C1D2D12002ED3CF /* TransactionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48552BA92C1D2D12002ED3CF /* TransactionsView.swift */; };
-		4857609A2C6629BA0050027B /* CurrenciesAutocomplete.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485760992C6629BA0050027B /* CurrenciesAutocomplete.swift */; };
 		4857609C2C69FCF00050027B /* TransactionsAutocomplete.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4857609B2C69FCF00050027B /* TransactionsAutocomplete.swift */; };
 		485B059C2DF1CA9F007D3158 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 485B059B2DF1CA9F007D3158 /* Localizable.xcstrings */; };
 		485B059E2DF1CB06007D3158 /* CategoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485B059D2DF1CB06007D3158 /* CategoriesView.swift */; };
@@ -74,7 +73,6 @@
 		48DF33FF2AD3E31900F6F215 /* FireflyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DF33FE2AD3E31900F6F215 /* FireflyApp.swift */; };
 		48DF34032AD3E31A00F6F215 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 48DF34022AD3E31A00F6F215 /* Assets.xcassets */; };
 		48DF34062AD3E31A00F6F215 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 48DF34052AD3E31A00F6F215 /* Preview Assets.xcassets */; };
-		48DF34102AD3E39B00F6F215 /* UserModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DF340F2AD3E39B00F6F215 /* UserModel.swift */; };
 		48E1FD102DF9D1A000ED5B7B /* CategoriesViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48E1FD0F2DF9D1A000ED5B7B /* CategoriesViewModel.swift */; };
 		48E9195B2AE2C1E60074B904 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48E9195A2AE2C1E60074B904 /* Constants.swift */; };
 		48F5A0182EE5C2A200344337 /* CategoriesBarChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48F5A0172EE5C2A200344337 /* CategoriesBarChart.swift */; };
@@ -104,7 +102,6 @@
 		48552BA52C1C6B20002ED3CF /* Transactions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transactions.swift; sourceTree = "<group>"; };
 		48552BA72C1C6BFE002ED3CF /* TransactionsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsViewModel.swift; sourceTree = "<group>"; };
 		48552BA92C1D2D12002ED3CF /* TransactionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsView.swift; sourceTree = "<group>"; };
-		485760992C6629BA0050027B /* CurrenciesAutocomplete.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrenciesAutocomplete.swift; sourceTree = "<group>"; };
 		4857609B2C69FCF00050027B /* TransactionsAutocomplete.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsAutocomplete.swift; sourceTree = "<group>"; };
 		485B059B2DF1CA9F007D3158 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		485B059D2DF1CB06007D3158 /* CategoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoriesView.swift; sourceTree = "<group>"; };
@@ -154,7 +151,6 @@
 		48DF34022AD3E31A00F6F215 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		48DF34052AD3E31A00F6F215 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		48DF34072AD3E31A00F6F215 /* Firefly.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Firefly.entitlements; sourceTree = "<group>"; };
-		48DF340F2AD3E39B00F6F215 /* UserModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserModel.swift; sourceTree = "<group>"; };
 		48DF34132AD3F1EB00F6F215 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		48E1FD0F2DF9D1A000ED5B7B /* CategoriesViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoriesViewModel.swift; sourceTree = "<group>"; };
 		48E9195A2AE2C1E60074B904 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
@@ -294,7 +290,6 @@
 				48B9CE6F2C3D182F00AF7BA8 /* AccountsAutocomplete.swift */,
 				48BB08812C40D2BB006D32E3 /* BudgetsAutocomplete.swift */,
 				48BB08832C40D4EA006D32E3 /* Autocomplete.swift */,
-				485760992C6629BA0050027B /* CurrenciesAutocomplete.swift */,
 				4857609B2C69FCF00050027B /* TransactionsAutocomplete.swift */,
 			);
 			path = Autocomplete;
@@ -508,7 +503,6 @@
 		48DF340E2AD3E37D00F6F215 /* About */ = {
 			isa = PBXGroup;
 			children = (
-				48DF340F2AD3E39B00F6F215 /* UserModel.swift */,
 			);
 			path = About;
 			sourceTree = "<group>";
@@ -663,7 +657,6 @@
 				48FA11C12EEE010100AC3618 /* TransactionLocation.swift in Sources */,
 				48FA11C32EEE010100AC3618 /* LocationProvider.swift in Sources */,
 				48FA11C52EEE010100AC3618 /* TransactionLocationCard.swift in Sources */,
-				48DF34102AD3E39B00F6F215 /* UserModel.swift in Sources */,
 				48831AE52C70BFAA005DBBF4 /* TransactionEdit.swift in Sources */,
 				48BB087E2C3E6C2C006D32E3 /* TransactionDetail.swift in Sources */,
 				48A66F712DFB0215007E6F7A /* CategoryDetailViewModel.swift in Sources */,
@@ -679,7 +672,6 @@
 				486742592C8F214800D31B76 /* CommonError.swift in Sources */,
 				48A66F6F2DFB0208007E6F7A /* CategoryDetailView.swift in Sources */,
 				48BB08822C40D2BB006D32E3 /* BudgetsAutocomplete.swift in Sources */,
-				4857609A2C6629BA0050027B /* CurrenciesAutocomplete.swift in Sources */,
 				48552BA82C1C6BFE002ED3CF /* TransactionsViewModel.swift in Sources */,
 				48BB08802C3FD4F5006D32E3 /* UIHelpers.swift in Sources */,
 				4890B2852C57BD0F0032BE86 /* AccountDetailViewModel.swift in Sources */,

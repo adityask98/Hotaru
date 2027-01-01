@@ -142,11 +142,7 @@ struct CategoriesDonut: View {
     }
 
     private func formatCurrency(amount: Double, code: String) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = code
-        formatter.maximumFractionDigits = 0
-        return formatter.string(from: NSNumber(value: abs(amount))) ?? "\(abs(amount))"
+        formatWholeAmount(abs(amount), currencyCode: code)
     }
 
     private func percentageOfTotal(amount: Double) -> String {

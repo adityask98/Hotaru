@@ -158,13 +158,3 @@ final class AccountsViewModel {
         }
     }
 }
-
-// extension AccountsViewModel {
-//    static func mock() -> AccountsViewModel {
-//        let viewModel = AccountsViewModel()
-//
-//        let mockAccounts = Accounts(data: [
-//        createMockAccou
-//        ], meta: <#T##AccountsMeta?#>, links: <#T##AccountsLinks?#>)
-//    }
-// }

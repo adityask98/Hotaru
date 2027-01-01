@@ -63,20 +63,8 @@ struct TransactionsView: View {
                     }
                 }
             }
-            .onReceive(
-                NotificationCenter.default.publisher(for: AppNotifications.transactionDeleted)
-            ) { _ in
-                Task { await transactions.fetchTransactions() }
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(for: AppNotifications.transactionCreated)
-            ) { _ in
-                Task { await transactions.fetchTransactions() }
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(for: AppNotifications.transactionUpdated)
-            ) { _ in
-                Task { await transactions.fetchTransactions() }
+            .onTransactionsChanged {
+                await transactions.fetchTransactions()
             }
             .navigationTitle("Transactions")
             .transactionNavigationDestination()
@@ -124,9 +112,3 @@ struct TransactionsView: View {
         }
     }
 }
-
-// struct TransactionsView_Previews: PreviewProvider {
-//    static var previews: some View {
-//        TransactionsView(transactions: TransactionsViewModel.mock())
-//    }
-// }

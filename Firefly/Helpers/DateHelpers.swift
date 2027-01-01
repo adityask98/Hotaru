@@ -37,13 +37,6 @@ enum CachedFormatters {
         return formatter
     }()
 
-    static let mediumDateShortTime: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return formatter
-    }()
-
     static let shortDate: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .short
@@ -64,13 +57,6 @@ enum CachedFormatters {
         formatter.dateFormat = "MMM d, yyyy"
         return formatter
     }()
-
-    /// Full weekday name ("Monday")
-    static let weekdayName: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEEE"
-        return formatter
-    }()
 }
 
 /// Converts Date Object to YYYY-MM-DD. If no argument is provided, it assumes today's date.
@@ -78,34 +64,9 @@ func formatDateToYYYYMMDD(_ date: Date = Date()) -> String {
     CachedFormatters.yyyyMMdd.string(from: date)
 }
 
-func formatDate(_ dateString: String?) -> String {
-    guard let dateString = dateString,
-          let date = CachedFormatters.iso8601.date(from: dateString) else {
-        return "Unknown Date"
-    }
-
-    return CachedFormatters.mediumDate.string(from: date)
-}
-
 // 2024-07-23T09:53:00+09:00"
 func formatDateFromJSON(_ date: String) -> Date {
     CachedFormatters.jsonDateTime.date(from: date) ?? Date.now
-}
-
-func formatJSONToPrettyStringDate(
-    _ dateString: String, dateStyle: DateFormatter.Style = .medium,
-    timeStyle: DateFormatter.Style = .short
-) -> String? {
-    guard let date = CachedFormatters.iso8601.date(from: dateString) else {
-        return "Unknown Date"
-    }
-    if dateStyle == .medium, timeStyle == .short {
-        return CachedFormatters.mediumDateShortTime.string(from: date)
-    }
-    let formatter = DateFormatter()
-    formatter.dateStyle = dateStyle
-    formatter.timeStyle = timeStyle
-    return formatter.string(from: date)
 }
 
 /// Formats a start/end pair as a single range string, e.g. "Jul 1 – Jul 20, 2026".

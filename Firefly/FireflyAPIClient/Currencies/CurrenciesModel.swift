@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 enum CurrenciesError: Error {
     case invalidResponse
@@ -39,19 +40,26 @@ nonisolated struct PrimaryCurrency: Codable {
     let symbol: String
     let decimalPlaces: Int?
 
-    static var saved: PrimaryCurrency? {
+    /// Read from storage once and then kept in memory, since every formatted amount asks for it.
+    private static let current = Mutex<PrimaryCurrency?>(
         UserDefaults.standard.data(forKey: UserDefaultKeys.primaryCurrency)
             .flatMap { try? JSONDecoder().decode(PrimaryCurrency.self, from: $0) }
+    )
+
+    static var saved: PrimaryCurrency? {
+        current.withLock { $0 }
     }
 
     static func save(_ currency: PrimaryCurrency) {
         guard let data = try? JSONEncoder().encode(currency) else { return }
         UserDefaults.standard.set(data, forKey: UserDefaultKeys.primaryCurrency)
+        current.withLock { $0 = currency }
     }
 
     /// Call when the server or account changes, so the old one's currency isn't shown.
     static func forget() {
         UserDefaults.standard.removeObject(forKey: UserDefaultKeys.primaryCurrency)
+        current.withLock { $0 = nil }
     }
 }
 

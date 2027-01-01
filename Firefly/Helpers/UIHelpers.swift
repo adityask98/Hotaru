@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Synchronization
 
 nonisolated func formatAmount(_ amount: String, symbol: String?) -> String {
     guard let doubleAmount = Double(amount) else {
@@ -19,18 +20,52 @@ nonisolated func formatAmount(_ amount: Decimal, symbol: String?, decimalPlaces:
     // The primary currency's decimal places only apply to amounts in that currency.
     let places = decimalPlaces ?? (resolvedSymbol == primary?.symbol ? primary?.decimalPlaces : nil)
 
-    let formatter = NumberFormatter()
-    if let resolvedSymbol {
-        formatter.numberStyle = .currency
-        formatter.currencySymbol = resolvedSymbol
-    } else {
-        formatter.numberStyle = .decimal
-    }
-    if let places {
-        formatter.minimumFractionDigits = places
-        formatter.maximumFractionDigits = places
-    }
+    let formatter = AmountFormatterCache.formatter(symbol: resolvedSymbol, decimalPlaces: places)
     return formatter.string(from: amount as NSNumber) ?? "Unknown Amount"
+}
+
+/// Formats an amount without decimals, for charts. `code` is the currency's ISO code.
+nonisolated func formatWholeAmount(_ amount: Double, currencyCode code: String) -> String {
+    amount.formatted(.currency(code: code).precision(.fractionLength(0)))
+}
+
+/// `formatAmount` runs for every visible row, and creating a `NumberFormatter` is slow, so one is
+/// kept per currency. They're never changed after setup, which is what makes sharing them safe.
+///
+/// Not a `FormatStyle`, because those take an ISO code and can't show Firefly's own symbol.
+private nonisolated enum AmountFormatterCache {
+    private struct Key: Hashable {
+        let symbol: String?
+        let decimalPlaces: Int?
+        /// Part of the key so changing region takes effect without a relaunch
+        let locale: Locale
+    }
+
+    private static let formatters = Mutex<[Key: NumberFormatter]>([:])
+
+    static func formatter(symbol: String?, decimalPlaces: Int?) -> NumberFormatter {
+        let key = Key(symbol: symbol, decimalPlaces: decimalPlaces, locale: .current)
+        return formatters.withLock { formatters in
+            if let formatter = formatters[key] {
+                return formatter
+            }
+
+            let formatter = NumberFormatter()
+            formatter.locale = key.locale
+            if let symbol {
+                formatter.numberStyle = .currency
+                formatter.currencySymbol = symbol
+            } else {
+                formatter.numberStyle = .decimal
+            }
+            if let decimalPlaces {
+                formatter.minimumFractionDigits = decimalPlaces
+                formatter.maximumFractionDigits = decimalPlaces
+            }
+            formatters[key] = formatter
+            return formatter
+        }
+    }
 }
 
 /// Check if a transaction is a split transaction by counting the number of attributes.transactions
@@ -63,21 +98,8 @@ func calculateTransactionTotalAmount(_ transaction: TransactionsDatum) -> Decima
     }
 }
 
-func transactionTypeIcon(_ type: String) -> String {
-    switch type {
-    case "withdrawal":
-        return "arrowshape.down.circle.fill"
-    case "transfer":
-        return "arrow.left.arrow.right.circle.fill"
-    case "deposit":
-        return "arrowshape.up.circle.fill"
-    default:
-        return "circle.badge.questionmark.fill"
-    }
-}
-
 /// The glyph for a transaction type, drawn inside a tinted circle (`TransactionTypeBadge`),
-/// so these are the plain variants rather than `transactionTypeIcon`'s `.circle.fill` ones.
+/// so these are the plain variants rather than the `.circle.fill` ones.
 func transactionTypeSymbol(_ type: String) -> String {
     switch type {
     case "withdrawal":
@@ -88,31 +110,6 @@ func transactionTypeSymbol(_ type: String) -> String {
         return "arrowshape.up.fill"
     default:
         return "questionmark"
-    }
-}
-
-func transactionTypeStyle(_ type: String) -> LinearGradient {
-    switch type {
-    case "withdrawal":
-        return LinearGradient(
-            gradient: Gradient(colors: [Color.red.opacity(0.6), .red]),
-            startPoint: .leading, endPoint: .trailing
-        )
-    case "deposit":
-        return LinearGradient(
-            gradient: Gradient(colors: [Color.green.opacity(0.6), .green]),
-            startPoint: .leading, endPoint: .trailing
-        )
-    case "transfer":
-        return LinearGradient(
-            gradient: Gradient(colors: [Color.blue.opacity(0.6), .blue]),
-            startPoint: .leading, endPoint: .trailing
-        )
-    default:
-        return LinearGradient(
-            gradient: Gradient(colors: [Color.gray.opacity(0.6), .gray]),
-            startPoint: .leading, endPoint: .trailing
-        )
     }
 }
 
@@ -168,11 +165,7 @@ nonisolated func formatAmountForDisplay(_ raw: String, locale: Locale = .current
     var integerPart = parts.first.map(String.init) ?? ""
 
     if let value = Decimal(string: integerPart, locale: Locale(identifier: "en_US_POSIX")) {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 0
-        integerPart = formatter.string(from: value as NSDecimalNumber) ?? integerPart
+        integerPart = value.formatted(.number.precision(.fractionLength(0)).locale(locale))
     }
 
     guard parts.count > 1 else { return integerPart }
@@ -212,11 +205,8 @@ nonisolated func formatAmountForTextField(_ amountString: String, decimalPlace: 
     guard let amount = Double(amountString) else {
         return ""
     }
-    let formatter = NumberFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.numberStyle = .decimal
-    formatter.minimumFractionDigits = 0
-    formatter.maximumFractionDigits = decimalPlace
-    formatter.usesGroupingSeparator = false
-    return formatter.string(from: NSNumber(value: amount)) ?? ""
+    return amount.formatted(
+        .number.precision(.fractionLength(0 ... max(decimalPlace, 0))).grouping(.never)
+            .locale(Locale(identifier: "en_US_POSIX"))
+    )
 }

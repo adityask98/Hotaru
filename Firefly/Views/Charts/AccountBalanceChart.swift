@@ -217,7 +217,7 @@ struct AccountBalanceChart: View {
                         Text(point.account).font(.subheadline)
                         Spacer()
                         BalanceText(
-                            text: formatCurrency(amount: point.value, code: point.currencyCode),
+                            text: formatWholeAmount(point.value, currencyCode: point.currencyCode),
                             alignment: .trailing,
                             tapToPeek: false
                         )
@@ -240,14 +240,6 @@ struct AccountBalanceChart: View {
     private func parseEntryDate(_ dateString: String) -> Date? {
         CachedFormatters.iso8601WithFractionalSeconds.date(from: dateString)
             ?? CachedFormatters.iso8601.date(from: dateString)
-    }
-
-    private func formatCurrency(amount: Double, code: String) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = code
-        formatter.maximumFractionDigits = 0
-        return formatter.string(from: NSNumber(value: amount)) ?? "\(amount)"
     }
 
     private func loadChartData() async {

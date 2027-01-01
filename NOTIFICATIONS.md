@@ -45,31 +45,14 @@ NotificationCenter.default.post(
 
 ## How to Listen for Notifications
 
-In any view, add a notification listener in the `setupNotificationListeners()` method:
+### Transactions changed
 
-### Example: TransactionsView
-
-```swift
-private func setupNotificationListeners() {
-    NotificationCenter.default.addObserver(
-        forName: AppNotifications.transactionDeleted,
-        object: nil,
-        queue: .main
-    ) { _ in
-        // Silent refresh when a transaction is deleted
-        Task {
-            await transactions.fetchTransactions()
-        }
-    }
-}
-```
-
-Call this in your view's body:
+A screen that shows transactions reloads on all three transaction notifications with one modifier
+(defined in `NotificationConstants.swift`):
 
 ```swift
-var body: some View {
-    let _ = setupNotificationListeners()
-    // rest of your view...
+.onTransactionsChanged {
+    await viewModel.fetchTransactions()
 }
 ```
 
@@ -96,7 +79,7 @@ NotificationCenter.default.addObserver(
 - **transactionUpdated** - Posted when a transaction is successfully updated
 
 ### Views Listening
-- **TransactionsView** - Listens for all three transaction notifications and refreshes silently
+- **HomeView**, **TransactionsView**, **AccountDetail**, **CategoryDetailView** - Refresh silently through `.onTransactionsChanged`
 
 ### Views Posting
 - **TransactionDetail** - Posts `transactionDeleted` after successful deletion
